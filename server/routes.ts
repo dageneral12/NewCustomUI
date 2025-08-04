@@ -109,7 +109,7 @@ async function syncProcessInstancesFromCamunda(): Promise<void> {
         processDefinitionKey: camundaInstance.processDefinitionKey.toString(),
         tenantId: camundaInstance.tenantId || null,
         parentProcessInstanceKey: camundaInstance.parentProcessInstanceKey?.toString() || null,
-        variables: null
+        variables: existing?.variables || null
       };
 
       if (existing) {

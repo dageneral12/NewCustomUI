@@ -92,8 +92,8 @@ export class MemStorage implements IStorage {
         incident: false,
         processDefinitionKey: "2251799813695998",
         tenantId: null,
-        parentProcessInstanceKey: null,
-        variables: null
+        parentProcessInstanceKey: null,  
+        variables: { customerName: "John Smith" }
       }
     ];
 

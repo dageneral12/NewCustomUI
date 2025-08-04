@@ -171,7 +171,9 @@ export default function ProcessGroupCard({ processGroup, onTaskClick, onStartNew
                             )}
                             <div>
                               <h4 className="font-medium text-gray-900">
-                                {instance.variables?.customerName || `Case No. ${instance.key}`}
+                                {instance.variables?.customerName 
+                                  ? `Case name: ${instance.variables.customerName}` 
+                                  : `Case No. ${instance.key}`}
                               </h4>
                               <p className="text-sm text-gray-600">
                                 Started {formatDistanceToNow(new Date(instance.startDate))} ago • 
