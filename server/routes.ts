@@ -3,6 +3,10 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { processInstanceSearchSchema, taskCompletionSchema } from "@shared/schema";
 import { z } from "zod";
+import { config } from "dotenv";
+
+// Load environment variables - needed here for ES module import order
+config();
 
 // Environment variables for Camunda configuration
 const CAMUNDA_CLIENT_ID = process.env.CAMUNDA_CLIENT_ID || '';
