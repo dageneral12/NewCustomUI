@@ -1,0 +1,309 @@
+CamundaOperate-3 % npm run dev
+
+> rest-express@1.0.0 dev
+> NODE_ENV=development tsx server/index.ts
+
+Camunda Configuration:
+- Client ID: Not set
+- Client Secret: Not set
+- Cluster ID: Not set
+- Region: Not set
+- Operate URL: http://localhost:8080
+- OAuth2 URL: https://login.cloud.camunda.io/oauth/token
+[dotenv@17.2.1] injecting env (5) from .env -- tip: 🛠️  run anywhere with `dotenvx run -- yourcommand`
+12:54:37 PM [express] serving on port 5000
+Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+12:54:50 PM [express] GET /api/stats 200 in 1ms :: {"activeCases":3,"pendingTasks":4,"myTasks":0,"ove…
+No Camunda OAuth2 credentials provided, using demo data
+Failed to fetch from Camunda /v1/process-instances/search: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:1689:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [ [Error], [Error] ]
+  }
+}
+Failed to sync process instances from Camunda: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:1689:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [ [Error], [Error] ]
+  }
+}
+Camunda not available, using local data: fetch failed
+12:54:50 PM [express] GET /api/process-instances 200 in 17ms :: [{"key":"2251799813699215","processVe…
+No Camunda OAuth2 credentials provided, using demo data
+12:54:54 PM [express] POST /api/start-process-instance 200 in 1ms :: {"success":true,"processInstance…
+No Camunda OAuth2 credentials provided, using demo data
+Failed to fetch from Camunda /v1/process-instances/search: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:1689:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [ [Error], [Error] ]
+  }
+}
+Failed to sync process instances from Camunda: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:1689:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [ [Error], [Error] ]
+  }
+}
+Camunda not available, using local data: fetch failed
+12:54:54 PM [express] GET /api/process-instances 200 in 6ms :: [{"key":"demo-1754308494821-37tn2jmj9"…
+12:54:54 PM [express] GET /api/stats 200 in 1ms :: {"activeCases":4,"pendingTasks":5,"myTasks":0,"ove…
+No Camunda OAuth2 credentials provided, using demo data
+Failed to fetch from Camunda /v1/process-instances/search: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:1689:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [ [Error], [Error] ]
+  }
+}
+Failed to sync process instances from Camunda: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:1689:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [ [Error], [Error] ]
+  }
+}
+Camunda not available, using local data: fetch failed
+12:55:04 PM [express] GET /api/process-instances 304 in 6ms :: [{"key":"demo-1754308494821-37tn2jmj9"…
+Error completing task: ZodError: [
+  {
+    "code": "invalid_type",
+    "expected": "object",
+    "received": "string",
+    "path": [
+      "variables",
+      "status"
+    ],
+    "message": "Expected object, received string"
+  },
+  {
+    "code": "invalid_type",
+    "expected": "object",
+    "received": "string",
+    "path": [
+      "variables",
+      "notes"
+    ],
+    "message": "Expected object, received string"
+  }
+]
+    at get error [as error] (file:///Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/zod/lib/index.mjs:587:31)
+    at ZodObject.parse (file:///Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/zod/lib/index.mjs:663:22)
+    at <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:333:50)
+    at Layer.handle [as handle_request] (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/layer.js:95:5)
+    at next (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/route.js:149:13)
+    at Route.dispatch (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/route.js:119:3)
+    at Layer.handle [as handle_request] (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/layer.js:95:5)
+    at /Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/index.js:284:15
+    at param (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/index.js:365:14)
+    at param (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/index.js:376:14)
+    at Function.process_params (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/index.js:421:3)
+    at next (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/index.js:280:10)
+    at <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/index.ts:40:3)
+    at Layer.handle [as handle_request] (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/layer.js:95:5)
+    at trim_prefix (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/index.js:328:13)
+    at /Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/index.js:286:9
+    at Function.process_params (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/index.js:346:12)
+    at next (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/index.js:280:10)
+    at urlencodedParser (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/body-parser/lib/types/urlencoded.js:85:7)
+    at Layer.handle [as handle_request] (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/layer.js:95:5)
+    at trim_prefix (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/index.js:328:13)
+    at /Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/index.js:286:9
+    at Function.process_params (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/index.js:346:12)
+    at next (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/express/lib/router/index.js:280:10)
+    at /Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/body-parser/lib/read.js:137:5
+    at AsyncResource.runInAsyncScope (node:async_hooks:206:9)
+    at invokeCallback (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/raw-body/index.js:238:16)
+    at done (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/raw-body/index.js:227:7)
+    at IncomingMessage.onEnd (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/node_modules/raw-body/index.js:287:7)
+    at IncomingMessage.emit (node:events:524:28)
+    at endReadableNT (node:internal/streams/readable:1698:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21) {
+  issues: [
+    {
+      code: 'invalid_type',
+      expected: 'object',
+      received: 'string',
+      path: [Array],
+      message: 'Expected object, received string'
+    },
+    {
+      code: 'invalid_type',
+      expected: 'object',
+      received: 'string',
+      path: [Array],
+      message: 'Expected object, received string'
+    }
+  ],
+  addIssue: [Function (anonymous)],
+  addIssues: [Function (anonymous)],
+  errors: [
+    {
+      code: 'invalid_type',
+      expected: 'object',
+      received: 'string',
+      path: [Array],
+      message: 'Expected object, received string'
+    },
+    {
+      code: 'invalid_type',
+      expected: 'object',
+      received: 'string',
+      path: [Array],
+      message: 'Expected object, received string'
+    }
+  ]
+}
+12:55:07 PM [express] POST /api/tasks/task-1754308494821-t18gwb/complete 400 in 8ms :: {"message":"In…
+No Camunda OAuth2 credentials provided, using demo data
+Failed to fetch from Camunda /v1/process-instances/search: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:1689:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [ [Error], [Error] ]
+  }
+}
+Failed to sync process instances from Camunda: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:1689:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [ [Error], [Error] ]
+  }
+}
+Camunda not available, using local data: fetch failed
+12:55:14 PM [express] GET /api/process-instances 304 in 5ms :: [{"key":"demo-1754308494821-37tn2jmj9"…
+12:55:24 PM [express] GET /api/stats 304 in 1ms :: {"activeCases":4,"pendingTasks":5,"myTasks":0,"ove…
+No Camunda OAuth2 credentials provided, using demo data
+Failed to fetch from Camunda /v1/process-instances/search: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:1689:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [ [Error], [Error] ]
+  }
+}
+Failed to sync process instances from Camunda: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:1689:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [ [Error], [Error] ]
+  }
+}
+Camunda not available, using local data: fetch failed
+12:55:24 PM [express] GET /api/process-instances 304 in 6ms :: [{"key":"demo-1754308494821-37tn2jmj9"…
+No Camunda OAuth2 credentials provided, using demo data
+Failed to fetch from Camunda /v1/process-instances/search: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:1689:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [ [Error], [Error] ]
+  }
+}
+Failed to sync process instances from Camunda: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:1689:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [ [Error], [Error] ]
+  }
+}
+Camunda not available, using local data: fetch failed
+12:55:34 PM [express] GET /api/process-instances 304 in 4ms :: [{"key":"demo-1754308494821-37tn2jmj9"…
+No Camunda OAuth2 credentials provided, using demo data
+Failed to fetch from Camunda /v1/process-instances/search: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:1689:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [ [Error], [Error] ]
+  }
+}
+Failed to sync process instances from Camunda: TypeError: fetch failed
+    at node:internal/deps/undici/undici:13502:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async fetchFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:156:22)
+    at async syncProcessInstancesFromCamunda (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:176:29)
+    at async <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-3/server/routes.ts:287:9) {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1122:18)
+      at afterConnectMultiple (node:net:168
