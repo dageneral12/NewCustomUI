@@ -19,6 +19,10 @@ const CAMUNDA_OPERATE_URL = CAMUNDA_CLUSTER_ID && CAMUNDA_REGION
   ? `https://${CAMUNDA_REGION}.operate.camunda.io/${CAMUNDA_CLUSTER_ID}`
   : process.env.CAMUNDA_OPERATE_URL || 'http://localhost:8080';
 
+const CAMUNDA_REST_API_URL = CAMUNDA_CLUSTER_ID && CAMUNDA_REGION 
+  ? `https://${CAMUNDA_REGION}.zeebe.camunda.io/${CAMUNDA_CLUSTER_ID}`
+  : process.env.CAMUNDA_REST_API_URL || 'http://localhost:8080';
+
 const OAUTH2_URL = process.env.OAUTH2_URL || 'https://login.cloud.camunda.io/oauth/token';
 
 // Debug logging for configuration
@@ -28,11 +32,14 @@ console.log(`- Client Secret: ${CAMUNDA_CLIENT_SECRET ? 'Set' : 'Not set'}`);
 console.log(`- Cluster ID: ${CAMUNDA_CLUSTER_ID || 'Not set'}`);
 console.log(`- Region: ${CAMUNDA_REGION || 'Not set'}`);
 console.log(`- Operate URL: ${CAMUNDA_OPERATE_URL}`);
+console.log(`- REST API URL: ${CAMUNDA_REST_API_URL}`);
 console.log(`- OAuth2 URL: ${OAUTH2_URL}`);
 
 // OAuth2 token cache and refresh interval
-let cachedAccessToken: string | null = null;
-let tokenExpiresAt: number = 0;
+let operateAccessToken: string | null = null;
+let operateTokenExpiresAt: number = 0;
+let restApiAccessToken: string | null = null;
+let restApiTokenExpiresAt: number = 0;
 let tokenRefreshInterval: NodeJS.Timeout | null = null;
 
 // Camunda sync retry tracking
@@ -41,14 +48,14 @@ const MAX_SYNC_ATTEMPTS = 3;
 let lastSyncAttemptTime = 0;
 const SYNC_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
 
-async function refreshAccessToken(): Promise<string | null> {
+async function refreshOperateAccessToken(): Promise<string | null> {
   if (!CAMUNDA_CLIENT_ID || !CAMUNDA_CLIENT_SECRET) {
     console.log('No Camunda OAuth2 credentials provided, using demo data');
     return null;
   }
 
   try {
-    console.log('Refreshing Camunda access token...');
+    console.log('Refreshing Camunda Operate access token...');
     const response = await fetch(OAUTH2_URL, {
       method: 'POST',
       headers: {
@@ -67,26 +74,74 @@ async function refreshAccessToken(): Promise<string | null> {
     }
 
     const data = await response.json();
-    cachedAccessToken = data.access_token;
-    tokenExpiresAt = Date.now() + (data.expires_in * 1000); // expires_in is in seconds, convert to ms
+    operateAccessToken = data.access_token;
+    operateTokenExpiresAt = Date.now() + (data.expires_in * 1000);
     
-    console.log(`Camunda access token refreshed, expires in ${data.expires_in} seconds`);
-    return cachedAccessToken;
+    console.log(`Camunda Operate access token refreshed, expires in ${data.expires_in} seconds`);
+    return operateAccessToken;
   } catch (error) {
-    console.error('Failed to refresh Camunda access token:', error);
-    cachedAccessToken = null;
+    console.error('Failed to refresh Camunda Operate access token:', error);
+    operateAccessToken = null;
     return null;
   }
 }
 
-async function getAccessToken(): Promise<string | null> {
+async function refreshRestApiAccessToken(): Promise<string | null> {
+  if (!CAMUNDA_CLIENT_ID || !CAMUNDA_CLIENT_SECRET) {
+    console.log('No Camunda OAuth2 credentials provided, using demo data');
+    return null;
+  }
+
+  try {
+    console.log('Refreshing Camunda REST API access token...');
+    const response = await fetch(OAUTH2_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        grant_type: 'client_credentials',
+        audience: 'zeebe.camunda.io',
+        client_id: CAMUNDA_CLIENT_ID,
+        client_secret: CAMUNDA_CLIENT_SECRET,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`OAuth2 failed: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    restApiAccessToken = data.access_token;
+    restApiTokenExpiresAt = Date.now() + (data.expires_in * 1000);
+    
+    console.log(`Camunda REST API access token refreshed, expires in ${data.expires_in} seconds`);
+    return restApiAccessToken;
+  } catch (error) {
+    console.error('Failed to refresh Camunda REST API access token:', error);
+    restApiAccessToken = null;
+    return null;
+  }
+}
+
+async function getOperateAccessToken(): Promise<string | null> {
   // Return cached token if still valid (with 30 second buffer)
-  if (cachedAccessToken && Date.now() < (tokenExpiresAt - 30000)) {
-    return cachedAccessToken;
+  if (operateAccessToken && Date.now() < (operateTokenExpiresAt - 30000)) {
+    return operateAccessToken;
   }
 
   // Refresh token if we have credentials
-  return await refreshAccessToken();
+  return await refreshOperateAccessToken();
+}
+
+async function getRestApiAccessToken(): Promise<string | null> {
+  // Return cached token if still valid (with 30 second buffer)
+  if (restApiAccessToken && Date.now() < (restApiTokenExpiresAt - 30000)) {
+    return restApiAccessToken;
+  }
+
+  // Refresh token if we have credentials
+  return await refreshRestApiAccessToken();
 }
 
 function startTokenRefreshInterval(): void {
@@ -99,12 +154,14 @@ function startTokenRefreshInterval(): void {
     clearInterval(tokenRefreshInterval);
   }
 
-  // Initial token fetch
-  refreshAccessToken();
+  // Initial token fetch for both services
+  refreshOperateAccessToken();
+  refreshRestApiAccessToken();
 
   // Set up automatic refresh every 5 minutes (300 seconds)
   tokenRefreshInterval = setInterval(async () => {
-    await refreshAccessToken();
+    await refreshOperateAccessToken();
+    await refreshRestApiAccessToken();
   }, 300000); // 300 seconds = 5 minutes
 
   console.log('Started Camunda token refresh interval (every 5 minutes)');
@@ -150,6 +207,33 @@ interface CamundaTask {
   tenantId?: string;
 }
 
+async function fetchFromCamundaRestAPI(endpoint: string, options: RequestInit = {}): Promise<any> {
+  const accessToken = await getRestApiAccessToken();
+  if (!accessToken) {
+    throw new Error('No REST API access token available');
+  }
+
+  const url = `${CAMUNDA_REST_API_URL}${endpoint}`;
+  console.log(`Making REST API request to: ${url}`);
+
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    console.error(`REST API error (${response.status}):`, errorBody);
+    throw new Error(`Camunda REST API error (${response.status}): ${errorBody}`);
+  }
+
+  return response.json();
+}
+
 async function fetchFromCamunda(endpoint: string, options: RequestInit = {}): Promise<any> {
   const url = `${CAMUNDA_OPERATE_URL}${endpoint}`;
   const headers: Record<string, string> = {
@@ -157,7 +241,7 @@ async function fetchFromCamunda(endpoint: string, options: RequestInit = {}): Pr
     ...((options.headers as Record<string, string>) || {})
   };
 
-  const accessToken = await getAccessToken();
+  const accessToken = await getOperateAccessToken();
   if (accessToken) {
     headers['Authorization'] = `Bearer ${accessToken}`;
   }
@@ -232,7 +316,7 @@ async function syncProcessInstancesFromCamunda(): Promise<void> {
 
 async function syncTasksForProcessInstance(processInstanceId: string): Promise<void> {
   try {
-    const accessToken = await getAccessToken();
+    const accessToken = await getOperateAccessToken();
     if (!accessToken) return;
 
     // Create a demo task for this process instance if none exists
@@ -441,64 +525,152 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let processInstanceKey: string;
       
-      // Note: Process instance creation requires Zeebe API, not Operate API
-      // Since we only have Operate credentials, we'll create demo instances locally
-      const accessToken = await getAccessToken();
+      // Try to create process instance using Camunda REST API
+      const accessToken = await getRestApiAccessToken();
       if (accessToken) {
-        console.log('Camunda connected, creating demo process instance locally...');
+        try {
+          console.log(`Creating process instance for: ${bpmnProcessId}`);
+          console.log(`REST API URL: ${CAMUNDA_REST_API_URL}/v2/process-instances`);
+          
+          const camundaResponse = await fetchFromCamundaRestAPI('/v2/process-instances', {
+            method: 'POST',
+            body: JSON.stringify({
+              processDefinitionId: bpmnProcessId,
+              variables: variables || {},
+              awaitCompletion: false
+            })
+          });
+          
+          processInstanceKey = camundaResponse.processInstanceKey;
+          console.log(`Successfully created Camunda process instance: ${processInstanceKey}`);
+          
+          // Store the process instance locally for faster access
+          const processInstanceData = {
+            key: processInstanceKey,
+            processVersion: camundaResponse.processDefinitionVersion || 1,
+            processVersionTag: null,
+            bpmnProcessId: camundaResponse.processDefinitionId || bpmnProcessId,
+            parentKey: null,
+            parentFlowNodeInstanceKey: null,
+            startDate: new Date(),
+            endDate: null,
+            state: 'ACTIVE' as const,
+            incident: false,
+            processDefinitionKey: camundaResponse.processDefinitionKey || processInstanceKey,
+            tenantId: camundaResponse.tenantId || null,
+            parentProcessInstanceKey: null,
+            variables: camundaResponse.variables || variables || null
+          };
+          
+          await storage.createProcessInstance(processInstanceData);
+          
+        } catch (camundaError) {
+          console.error('Failed to create process instance in Camunda:', camundaError);
+          // Fall back to local demo instance
+          processInstanceKey = `demo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+          
+          const processInstanceData = {
+            key: processInstanceKey,
+            processVersion: 1,
+            processVersionTag: null,
+            bpmnProcessId,
+            parentKey: null,
+            parentFlowNodeInstanceKey: null,
+            startDate: new Date(),
+            endDate: null,
+            state: 'ACTIVE' as const,
+            incident: false,
+            processDefinitionKey: processInstanceKey,
+            tenantId: null,
+            parentProcessInstanceKey: null,
+            variables: variables || null
+          };
+          
+          await storage.createProcessInstance(processInstanceData);
+          
+          // Create initial task for demo instance
+          const taskId = `task-${processInstanceKey}-review`;
+          const taskData = {
+            id: taskId,
+            name: 'Review Process',
+            assignee: null,
+            created: new Date(),
+            due: new Date(Date.now() + 24 * 60 * 60 * 1000),
+            followUp: null,
+            delegationState: null,
+            description: `Task for process instance ${processInstanceKey}`,
+            executionId: null,
+            owner: null,
+            parentTaskId: null,
+            priority: 50,
+            processDefinitionId: null,
+            processInstanceId: processInstanceKey,
+            taskDefinitionKey: 'review-task',
+            caseExecutionId: null,
+            caseInstanceId: null,
+            caseDefinitionId: null,
+            suspended: false,
+            formKey: null,
+            tenantId: null,
+            state: 'CREATED' as const,
+            variables: null
+          };
+          
+          await storage.createTask(taskData);
+        }
+      } else {
+        // No access token, create demo instance
+        processInstanceKey = `demo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        
+        const processInstanceData = {
+          key: processInstanceKey,
+          processVersion: 1,
+          processVersionTag: null,
+          bpmnProcessId,
+          parentKey: null,
+          parentFlowNodeInstanceKey: null,
+          startDate: new Date(),
+          endDate: null,
+          state: 'ACTIVE' as const,
+          incident: false,
+          processDefinitionKey: processInstanceKey,
+          tenantId: null,
+          parentProcessInstanceKey: null,
+          variables: variables || null
+        };
+        
+        await storage.createProcessInstance(processInstanceData);
+        
+        // Create initial task for demo instance
+        const taskId = `task-${processInstanceKey}-review`;
+        const taskData = {
+          id: taskId,
+          name: 'Review Process',
+          assignee: null,
+          created: new Date(),
+          due: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          followUp: null,
+          delegationState: null,
+          description: `Task for process instance ${processInstanceKey}`,
+          executionId: null,
+          owner: null,
+          parentTaskId: null,
+          priority: 50,
+          processDefinitionId: null,
+          processInstanceId: processInstanceKey,
+          taskDefinitionKey: 'review-task',
+          caseExecutionId: null,
+          caseInstanceId: null,
+          caseDefinitionId: null,
+          suspended: false,
+          formKey: null,
+          tenantId: null,
+          state: 'CREATED' as const,
+          variables: null
+        };
+        
+        await storage.createTask(taskData);
       }
-      
-      // Create a demo process instance locally
-      processInstanceKey = `demo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      
-      const processInstanceData = {
-        key: processInstanceKey,
-        processVersion: 1,
-        processVersionTag: null,
-        bpmnProcessId,
-        parentKey: null,
-        parentFlowNodeInstanceKey: null,
-        startDate: new Date(),
-        endDate: null,
-        state: 'ACTIVE' as const,
-        incident: false,
-        processDefinitionKey: processInstanceKey,
-        tenantId: null,
-        parentProcessInstanceKey: null,
-        variables: variables || null
-      };
-      
-      await storage.createProcessInstance(processInstanceData);
-      
-      // Create initial task for the process instance
-      const taskId = `task-${processInstanceKey}-review`;
-      const taskData = {
-        id: taskId,
-        name: 'Review Process',
-        assignee: null,
-        created: new Date(),
-        due: new Date(Date.now() + 24 * 60 * 60 * 1000), // Due in 24 hours
-        followUp: null,
-        delegationState: null,
-        description: `Task for process instance ${processInstanceKey}`,
-        executionId: null,
-        owner: null,
-        parentTaskId: null,
-        priority: 50,
-        processDefinitionId: null,
-        processInstanceId: processInstanceKey,
-        taskDefinitionKey: 'review-task',
-        caseExecutionId: null,
-        caseInstanceId: null,
-        caseDefinitionId: null,
-        suspended: false,
-        formKey: null,
-        tenantId: null,
-        state: 'CREATED' as const,
-        variables: null
-      };
-      
-      await storage.createTask(taskData);
 
       res.json({ 
         success: true, 
