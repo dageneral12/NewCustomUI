@@ -7,6 +7,55 @@ import { z } from "zod";
 // Environment variables for Camunda configuration
 const CAMUNDA_OPERATE_URL = process.env.CAMUNDA_OPERATE_URL || process.env.OPERATE_URL || 'http://localhost:8080';
 const CAMUNDA_API_TOKEN = process.env.CAMUNDA_API_TOKEN || process.env.API_TOKEN || process.env.OPERATE_TOKEN || '';
+const CLIENT_ID = process.env.CLIENT_ID || '';
+const CLIENT_SECRET = process.env.CLIENT_SECRET || '';
+const OAUTH2_URL = process.env.OAUTH2_URL || 'https://login.cloud.camunda.io/oauth/token';
+
+// OAuth2 token cache
+let cachedAccessToken: string | null = null;
+let tokenExpiresAt: number = 0;
+
+async function getAccessToken(): Promise<string | null> {
+  // Return cached token if still valid
+  if (cachedAccessToken && Date.now() < tokenExpiresAt) {
+    return cachedAccessToken;
+  }
+
+  // If we have CLIENT_ID and CLIENT_SECRET, use OAuth2
+  if (CLIENT_ID && CLIENT_SECRET) {
+    try {
+      const response = await fetch(OAUTH2_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          grant_type: 'client_credentials',
+          audience: 'operate.camunda.io',
+          client_id: CLIENT_ID,
+          client_secret: CLIENT_SECRET,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`OAuth2 failed: ${response.status}`);
+      }
+
+      const data = await response.json();
+      cachedAccessToken = data.access_token;
+      // Set expiration to 90% of actual expiration to ensure we refresh before it expires
+      tokenExpiresAt = Date.now() + (data.expires_in * 900); // expires_in is in seconds, convert to ms and use 90%
+      
+      return cachedAccessToken;
+    } catch (error) {
+      console.error('OAuth2 authentication failed:', error);
+      return null;
+    }
+  }
+
+  // Fall back to API token if available
+  return CAMUNDA_API_TOKEN || null;
+}
 
 interface CamundaProcessInstance {
   key: number;
@@ -55,8 +104,9 @@ async function fetchFromCamunda(endpoint: string, options: RequestInit = {}): Pr
     ...((options.headers as Record<string, string>) || {})
   };
 
-  if (CAMUNDA_API_TOKEN) {
-    headers['Authorization'] = `Bearer ${CAMUNDA_API_TOKEN}`;
+  const accessToken = await getAccessToken();
+  if (accessToken) {
+    headers['Authorization'] = `Bearer ${accessToken}`;
   }
 
   try {
