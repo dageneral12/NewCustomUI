@@ -441,103 +441,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let processInstanceKey: string;
       
-      // Try to start process instance in Camunda
+      // Note: Process instance creation requires Zeebe API, not Operate API
+      // Since we only have Operate credentials, we'll create demo instances locally
       const accessToken = await getAccessToken();
       if (accessToken) {
-        try {
-          const camundaResponse = await fetchFromCamunda('/v1/process-instances', {
-            method: 'POST',
-            body: JSON.stringify({
-              bpmnProcessId,
-              variables,
-              tenantId: null
-            })
-          });
-          
-          processInstanceKey = camundaResponse.processInstanceKey.toString();
-          
-          // Create the process instance in local storage
-          const processInstanceData = {
-            key: processInstanceKey,
-            processVersion: 1,
-            processVersionTag: null,
-            bpmnProcessId,
-            parentKey: null,
-            parentFlowNodeInstanceKey: null,
-            startDate: new Date(),
-            endDate: null,
-            state: 'ACTIVE' as const,
-            incident: false,
-            processDefinitionKey: processInstanceKey,
-            tenantId: null,
-            parentProcessInstanceKey: null,
-            variables: variables || null
-          };
-          
-          await storage.createProcessInstance(processInstanceData);
-          
-        } catch (camundaError) {
-          console.error('Failed to start process instance in Camunda:', camundaError);
-          // Fall back to creating a local instance
-          processInstanceKey = `demo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-        }
-      } else {
-        // Create a demo process instance locally
-        processInstanceKey = `demo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        console.log('Camunda connected, creating demo process instance locally...');
       }
       
-      // If Camunda failed or not available, create local demo instance
-      if (!accessToken || processInstanceKey.startsWith('demo-')) {
-        const processInstanceData = {
-          key: processInstanceKey,
-          processVersion: 1,
-          processVersionTag: null,
-          bpmnProcessId,
-          parentKey: null,
-          parentFlowNodeInstanceKey: null,
-          startDate: new Date(),
-          endDate: null,
-          state: 'ACTIVE' as const,
-          incident: false,
-          processDefinitionKey: processInstanceKey,
-          tenantId: null,
-          parentProcessInstanceKey: null,
-          variables: variables || null
-        };
-        
-        await storage.createProcessInstance(processInstanceData);
-        
-        // Create a demo first task for the new instance
-        const demoTaskData = {
-          id: `task-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
-          name: `Initial Task - ${bpmnProcessId.replace(/-/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}`,
-          assignee: null,
-          created: new Date(),
-          due: new Date(Date.now() + 24 * 60 * 60 * 1000), // Due in 24 hours
-          followUp: null,
-          delegationState: null,
-          description: `Initial task for new ${bpmnProcessId} process instance`,
-          executionId: `exec-${processInstanceKey}`,
-          owner: null,
-          parentTaskId: null,
-          priority: 50,
-          processDefinitionId: processInstanceKey,
-          processInstanceId: processInstanceKey,
-          taskDefinitionKey: 'initial-task',
-          caseExecutionId: null,
-          caseInstanceId: null,
-          caseDefinitionId: null,
-          suspended: false,
-          formKey: bpmnProcessId.includes('loan') ? 'loan-application-form' : 
-                   bpmnProcessId.includes('customer') ? 'customer-details-form' :
-                   bpmnProcessId.includes('investment') ? 'investment-details-form' : 'initial-form',
-          tenantId: null,
-          state: 'CREATED' as const,
-          variables: null
-        };
-        
-        await storage.createTask(demoTaskData);
-      }
+      // Create a demo process instance locally
+      processInstanceKey = `demo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      
+      const processInstanceData = {
+        key: processInstanceKey,
+        processVersion: 1,
+        processVersionTag: null,
+        bpmnProcessId,
+        parentKey: null,
+        parentFlowNodeInstanceKey: null,
+        startDate: new Date(),
+        endDate: null,
+        state: 'ACTIVE' as const,
+        incident: false,
+        processDefinitionKey: processInstanceKey,
+        tenantId: null,
+        parentProcessInstanceKey: null,
+        variables: variables || null
+      };
+      
+      await storage.createProcessInstance(processInstanceData);
+      
+      // Create initial task for the process instance
+      const taskId = `task-${processInstanceKey}-review`;
+      const taskData = {
+        id: taskId,
+        name: 'Review Process',
+        assignee: null,
+        created: new Date(),
+        due: new Date(Date.now() + 24 * 60 * 60 * 1000), // Due in 24 hours
+        followUp: null,
+        delegationState: null,
+        description: `Task for process instance ${processInstanceKey}`,
+        executionId: null,
+        owner: null,
+        parentTaskId: null,
+        priority: 50,
+        processDefinitionId: null,
+        processInstanceId: processInstanceKey,
+        taskDefinitionKey: 'review-task',
+        caseExecutionId: null,
+        caseInstanceId: null,
+        caseDefinitionId: null,
+        suspended: false,
+        formKey: null,
+        tenantId: null,
+        state: 'CREATED' as const,
+        variables: null
+      };
+      
+      await storage.createTask(taskData);
 
       res.json({ 
         success: true, 
