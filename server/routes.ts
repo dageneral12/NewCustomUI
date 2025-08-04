@@ -517,18 +517,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get available process definitions
   app.get("/api/process-definitions", async (req, res) => {
     try {
-      const accessToken = await getRestApiAccessToken();
+      const accessToken = await getOperateAccessToken();
       if (!accessToken) {
-        return res.status(503).json({ message: 'Camunda REST API not available' });
+        return res.status(503).json({ message: 'Camunda Operate API not available' });
       }
 
       try {
-        // Try to get process definitions from Camunda REST API
-        const processDefinitions = await fetchFromCamundaRestAPI('/v1/process-definitions', {
-          method: 'GET'
+        // Get process definitions from Camunda Operate API
+        const response = await fetchFromCamunda('/v1/process-definitions/search', {
+          method: 'POST',
+          body: JSON.stringify({
+            size: 100,
+            sort: [{ field: 'bpmnProcessId', order: 'ASC' }]
+          })
         });
         
-        res.json(processDefinitions);
+        res.json(response);
       } catch (error) {
         console.error('Failed to fetch process definitions:', error);
         res.status(500).json({ 

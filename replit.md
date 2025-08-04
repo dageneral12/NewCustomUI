@@ -37,12 +37,15 @@ All entities include JSON variable storage for flexible data handling and proper
 
 ## Authentication and Authorization
 - **Session-based Authentication**: Using Express sessions with PostgreSQL storage
-- **Camunda OAuth2 Integration**: Automatic token refresh using CLIENT_ID/CLIENT_SECRET every 5 minutes
+- **Camunda OAuth2 Integration**: Dual token management with separate authentication for Operate API (`operate.camunda.io`) and REST API (`zeebe.camunda.io`)
+- **Automatic Token Refresh**: Both tokens refresh automatically every 5 minutes with proper expiry tracking
 - **Environment Configuration**: Uses standard Camunda environment variables (CAMUNDA_CLIENT_ID, CAMUNDA_CLIENT_SECRET, CAMUNDA_CLUSTER_ID, CAMUNDA_REGION)
-- **Operate URL Construction**: Automatically builds Operate URL from cluster ID and region
+- **URL Construction**: Automatically builds both Operate URL and REST API URL from cluster ID and region
 - **Security**: CORS handling and request logging middleware for API monitoring
 - **Retry Logic**: Limited Camunda API polling (max 3 attempts, 5-minute cooldown) to prevent excessive API calls
 - **Manual Refresh**: POST /api/process-instances/refresh endpoint for user-initiated data synchronization
+- **Process Creation**: Full integration with Camunda REST API `/v2/process-instances` endpoint for creating real process instances
+- **Process Definitions**: Fetches available deployed processes via Operate API `/v1/process-definitions/search` endpoint
 
 ## External Service Integrations
 - **Camunda Platform**: Integration with Camunda Operate API for process engine connectivity
