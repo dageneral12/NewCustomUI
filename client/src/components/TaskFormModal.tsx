@@ -69,6 +69,7 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
   const getFormFields = () => {
     if (task.formKey?.includes('credit')) {
       return [
+        { key: 'customerName', label: 'Customer Name', type: 'text', required: false },
         { key: 'applicantName', label: 'Applicant Name', type: 'text', required: true },
         { key: 'loanAmount', label: 'Loan Amount', type: 'number', required: true },
         { key: 'creditScore', label: 'Credit Score', type: 'number', required: true },
@@ -77,6 +78,7 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
       ];
     } else if (task.formKey?.includes('document')) {
       return [
+        { key: 'customerName', label: 'Customer Name', type: 'text', required: false },
         { key: 'documentType', label: 'Document Type', type: 'select', options: ['id', 'address', 'income'], required: true },
         { key: 'verified', label: 'Verification Status', type: 'select', options: ['verified', 'rejected', 'pending'], required: true },
         { key: 'notes', label: 'Verification Notes', type: 'textarea', required: false }
@@ -89,6 +91,7 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
       ];
     } else {
       return [
+        { key: 'customerName', label: 'Customer Name', type: 'text', required: false },
         { key: 'status', label: 'Status', type: 'select', options: ['completed', 'pending', 'rejected'], required: true },
         { key: 'notes', label: 'Notes', type: 'textarea', required: false }
       ];

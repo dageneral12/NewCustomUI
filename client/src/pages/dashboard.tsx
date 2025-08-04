@@ -129,6 +129,40 @@ export default function Dashboard() {
     }
   };
 
+  const handleStartNewCase = async (processId: string) => {
+    try {
+      const response = await fetch('/api/start-process-instance', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          bpmnProcessId: processId,
+          variables: {},
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to start new case');
+      }
+
+      // Refresh data to show the new instance
+      await queryClient.invalidateQueries({ queryKey: ['/api/process-instances'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/stats'] });
+      
+      toast({
+        title: "Success",
+        description: "New case started successfully",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to start new case",
+        variant: "destructive",
+      });
+    }
+  };
+
   const filteredInstances = processInstances?.filter(instance => {
     const matchesSearch = !searchQuery || 
       instance.bpmnProcessId.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -464,6 +498,7 @@ export default function Dashboard() {
                 key={processGroup.processId}
                 processGroup={processGroup}
                 onTaskClick={setSelectedTask}
+                onStartNewCase={handleStartNewCase}
               />
             ))
           )}

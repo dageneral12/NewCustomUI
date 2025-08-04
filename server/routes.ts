@@ -257,6 +257,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         variables: validatedData.variables || null 
       });
 
+      // Check if customerName variable exists and update process instance if needed
+      if (validatedData.variables && validatedData.variables.customerName) {
+        const processInstanceId = updatedTask.processInstanceId;
+        const processInstance = await storage.getProcessInstance(processInstanceId);
+        
+        if (processInstance) {
+          // Update the process instance variables with customerName
+          const existingVariables = processInstance.variables || {};
+          await storage.updateProcessInstance(processInstanceId, {
+            variables: {
+              ...existingVariables,
+              customerName: validatedData.variables.customerName
+            }
+          });
+        }
+      }
+
       res.json({ success: true, task: updatedTask });
     } catch (error) {
       console.error('Error completing task:', error);
@@ -271,6 +288,128 @@ export async function registerRoutes(app: Express): Promise<Server> {
           error: error instanceof Error ? error.message : 'Unknown error'
         });
       }
+    }
+  });
+
+  // Start a new process instance
+  app.post("/api/start-process-instance", async (req, res) => {
+    try {
+      const { bpmnProcessId, variables = {} } = req.body;
+      
+      if (!bpmnProcessId) {
+        return res.status(400).json({ message: 'bpmnProcessId is required' });
+      }
+
+      let processInstanceKey: string;
+      
+      // Try to start process instance in Camunda
+      if (CAMUNDA_API_TOKEN) {
+        try {
+          const camundaResponse = await fetchFromCamunda('/v1/process-instances', {
+            method: 'POST',
+            body: JSON.stringify({
+              bpmnProcessId,
+              variables,
+              tenantId: null
+            })
+          });
+          
+          processInstanceKey = camundaResponse.processInstanceKey.toString();
+          
+          // Create the process instance in local storage
+          const processInstanceData = {
+            key: processInstanceKey,
+            processVersion: 1,
+            processVersionTag: null,
+            bpmnProcessId,
+            parentKey: null,
+            parentFlowNodeInstanceKey: null,
+            startDate: new Date(),
+            endDate: null,
+            state: 'ACTIVE' as const,
+            incident: false,
+            processDefinitionKey: processInstanceKey,
+            tenantId: null,
+            parentProcessInstanceKey: null,
+            variables: variables || null
+          };
+          
+          await storage.createProcessInstance(processInstanceData);
+          
+        } catch (camundaError) {
+          console.error('Failed to start process instance in Camunda:', camundaError);
+          // Fall back to creating a local instance
+          processInstanceKey = `demo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        }
+      } else {
+        // Create a demo process instance locally
+        processInstanceKey = `demo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      }
+      
+      // If Camunda failed or not available, create local demo instance
+      if (!CAMUNDA_API_TOKEN || processInstanceKey.startsWith('demo-')) {
+        const processInstanceData = {
+          key: processInstanceKey,
+          processVersion: 1,
+          processVersionTag: null,
+          bpmnProcessId,
+          parentKey: null,
+          parentFlowNodeInstanceKey: null,
+          startDate: new Date(),
+          endDate: null,
+          state: 'ACTIVE' as const,
+          incident: false,
+          processDefinitionKey: processInstanceKey,
+          tenantId: null,
+          parentProcessInstanceKey: null,
+          variables: variables || null
+        };
+        
+        await storage.createProcessInstance(processInstanceData);
+        
+        // Create a demo first task for the new instance
+        const demoTaskData = {
+          id: `task-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
+          name: `Initial Task - ${bpmnProcessId.replace(/-/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}`,
+          assignee: null,
+          created: new Date(),
+          due: new Date(Date.now() + 24 * 60 * 60 * 1000), // Due in 24 hours
+          followUp: null,
+          delegationState: null,
+          description: `Initial task for new ${bpmnProcessId} process instance`,
+          executionId: `exec-${processInstanceKey}`,
+          owner: null,
+          parentTaskId: null,
+          priority: 50,
+          processDefinitionId: processInstanceKey,
+          processInstanceId: processInstanceKey,
+          taskDefinitionKey: 'initial-task',
+          caseExecutionId: null,
+          caseInstanceId: null,
+          caseDefinitionId: null,
+          suspended: false,
+          formKey: bpmnProcessId.includes('loan') ? 'loan-application-form' : 
+                   bpmnProcessId.includes('customer') ? 'customer-details-form' :
+                   bpmnProcessId.includes('investment') ? 'investment-details-form' : 'initial-form',
+          tenantId: null,
+          state: 'CREATED' as const,
+          variables: null
+        };
+        
+        await storage.createTask(demoTaskData);
+      }
+
+      res.json({ 
+        success: true, 
+        processInstanceKey,
+        message: 'Process instance started successfully'
+      });
+    } catch (error) {
+      console.error('Error starting process instance:', error);
+      res.status(500).json({ 
+        message: 'Failed to start process instance',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
     }
   });
 

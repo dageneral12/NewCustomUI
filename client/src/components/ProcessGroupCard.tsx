@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatDistanceToNow } from "date-fns";
-import { ChevronDown, ChevronRight, Clock, User, AlertTriangle, CheckCircle2, XCircle, Play } from "lucide-react";
+import { ChevronDown, ChevronRight, Clock, User, AlertTriangle, CheckCircle2, XCircle, Play, Plus } from "lucide-react";
 
 interface Task {
   id: string;
@@ -28,6 +28,7 @@ interface ProcessInstance {
   endDate?: string | null;
   state: string;
   tasks: Task[];
+  variables?: any;
 }
 
 interface ProcessGroup {
@@ -39,9 +40,10 @@ interface ProcessGroup {
 interface ProcessGroupCardProps {
   processGroup: ProcessGroup;
   onTaskClick: (task: Task) => void;
+  onStartNewCase: (processId: string) => void;
 }
 
-export default function ProcessGroupCard({ processGroup, onTaskClick }: ProcessGroupCardProps) {
+export default function ProcessGroupCard({ processGroup, onTaskClick, onStartNewCase }: ProcessGroupCardProps) {
   const [isGroupExpanded, setIsGroupExpanded] = useState(false);
   const [expandedInstances, setExpandedInstances] = useState<Set<string>>(new Set());
 
@@ -123,13 +125,24 @@ export default function ProcessGroupCard({ processGroup, onTaskClick }: ProcessG
                     {formatProcessName(processGroup.processId)}
                   </CardTitle>
                   <p className="text-sm text-gray-600 mt-1">
-                    {processGroup.instances.length} instance{processGroup.instances.length !== 1 ? 's' : ''} • 
+                    {processGroup.instances.length} case{processGroup.instances.length !== 1 ? 's' : ''} • 
                     {' '}{totalTasks} total task{totalTasks !== 1 ? 's' : ''} • 
                     {' '}{activeTasks} active
                   </p>
                 </div>
               </div>
               <div className="flex items-center space-x-2">
+                <Button
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onStartNewCase(processGroup.processId);
+                  }}
+                  className="bg-mg-green-600 hover:bg-mg-green-700 text-white"
+                >
+                  <Plus className="h-4 w-4 mr-1" />
+                  Start new case
+                </Button>
                 <Badge variant="secondary" className="text-xs">
                   {processGroup.instances.length}
                 </Badge>
@@ -158,7 +171,7 @@ export default function ProcessGroupCard({ processGroup, onTaskClick }: ProcessG
                             )}
                             <div>
                               <h4 className="font-medium text-gray-900">
-                                Instance {instance.key}
+                                {instance.variables?.customerName || `Case No. ${instance.key}`}
                               </h4>
                               <p className="text-sm text-gray-600">
                                 Started {formatDistanceToNow(new Date(instance.startDate))} ago • 
