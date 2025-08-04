@@ -514,6 +514,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get available process definitions
+  app.get("/api/process-definitions", async (req, res) => {
+    try {
+      const accessToken = await getRestApiAccessToken();
+      if (!accessToken) {
+        return res.status(503).json({ message: 'Camunda REST API not available' });
+      }
+
+      try {
+        // Try to get process definitions from Camunda REST API
+        const processDefinitions = await fetchFromCamundaRestAPI('/v1/process-definitions', {
+          method: 'GET'
+        });
+        
+        res.json(processDefinitions);
+      } catch (error) {
+        console.error('Failed to fetch process definitions:', error);
+        res.status(500).json({ 
+          message: 'Failed to fetch process definitions from Camunda',
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
+      }
+    } catch (error) {
+      console.error('Error in process definitions endpoint:', error);
+      res.status(500).json({ 
+        message: 'Internal server error',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
   // Start a new process instance
   app.post("/api/start-process-instance", async (req, res) => {
     try {
