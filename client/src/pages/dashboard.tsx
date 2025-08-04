@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import ProcessInstanceCard from "../components/ProcessInstanceCard";
+import ProcessGroupCard from "../components/ProcessGroupCard";
 import TaskFormModal from "../components/TaskFormModal";
 import { Bell, Search, RefreshCw, User, Play, Clock, AlertTriangle } from "lucide-react";
 
@@ -21,13 +21,14 @@ interface Stats {
 interface Task {
   id: string;
   name: string;
-  assignee?: string;
+  assignee?: string | null;
   created: string;
-  due?: string;
+  due?: string | null;
   state: string;
-  formKey?: string;
+  formKey?: string | null;
   priority: number;
   processInstanceId: string;
+  description?: string | null;
 }
 
 interface ProcessInstance {
@@ -36,8 +37,15 @@ interface ProcessInstance {
   bpmnProcessId: string;
   processVersion: number;
   startDate: string;
+  endDate?: string | null;
   state: string;
   tasks: Task[];
+}
+
+interface ProcessGroup {
+  processName: string;
+  processId: string;
+  instances: ProcessInstance[];
 }
 
 export default function Dashboard() {
@@ -133,6 +141,26 @@ export default function Dashboard() {
     
     return matchesSearch && matchesStatus && matchesProcessType;
   }) || [];
+
+  // Group instances by process name
+  const groupedProcesses = filteredInstances.reduce((groups: ProcessGroup[], instance) => {
+    const existingGroup = groups.find(group => group.processId === instance.bpmnProcessId);
+    
+    if (existingGroup) {
+      existingGroup.instances.push(instance);
+    } else {
+      groups.push({
+        processName: instance.bpmnProcessId
+          .split('-')
+          .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+          .join(' '),
+        processId: instance.bpmnProcessId,
+        instances: [instance]
+      });
+    }
+    
+    return groups;
+  }, []);
 
   if (instancesError) {
     return (
@@ -393,7 +421,7 @@ export default function Dashboard() {
                 </CardContent>
               </Card>
             ))
-          ) : filteredInstances.length === 0 ? (
+          ) : groupedProcesses.length === 0 ? (
             <Card>
               <CardContent className="pt-6">
                 <div className="text-center py-12">
@@ -431,10 +459,10 @@ export default function Dashboard() {
               </CardContent>
             </Card>
           ) : (
-            filteredInstances.map((instance) => (
-              <ProcessInstanceCard
-                key={instance.id}
-                processInstance={instance}
+            groupedProcesses.map((processGroup) => (
+              <ProcessGroupCard
+                key={processGroup.processId}
+                processGroup={processGroup}
                 onTaskClick={setSelectedTask}
               />
             ))
@@ -442,7 +470,7 @@ export default function Dashboard() {
         </div>
 
         {/* Load More Button (if needed for pagination) */}
-        {filteredInstances.length > 0 && (
+        {groupedProcesses.length > 0 && (
           <div className="mt-8 flex justify-center">
             <Button 
               variant="outline"

@@ -14,13 +14,13 @@ interface Task {
   id: string;
   name: string;
   assignee?: string | null;
-  due?: Date | null;
+  due?: string | null;
   priority?: number;
   state: string;
   description?: string | null;
   formKey?: string | null;
   processInstanceId: string;
-  created: Date;
+  created: string;
 }
 
 interface TaskFormModalProps {
