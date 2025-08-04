@@ -55,39 +55,47 @@ export default function Dashboard() {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const { toast } = useToast();
 
-  // Fetch stats
+  // Fetch stats (no auto-refresh, user can manually refresh)
   const { data: stats, isLoading: statsLoading } = useQuery<Stats>({
     queryKey: ['/api/stats'],
-    refetchInterval: 30000, // Refresh every 30 seconds
   });
 
-  // Fetch process instances
+  // Fetch process instances (no auto-refresh, user can manually refresh)
   const { 
     data: processInstances, 
     isLoading: instancesLoading, 
     error: instancesError 
   } = useQuery<ProcessInstance[]>({
     queryKey: ['/api/process-instances'],
-    refetchInterval: 10000, // Refresh every 10 seconds
   });
 
   const handleRefresh = async () => {
     try {
-      // Force sync with Camunda
-      await fetch('/api/sync', { method: 'POST' });
-      
-      // Invalidate and refetch data
+      // Call the manual refresh endpoint
+      const response = await fetch('/api/process-instances/refresh', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to refresh data');
+      }
+
+      // Invalidate and refetch the cache
       await queryClient.invalidateQueries({ queryKey: ['/api/process-instances'] });
       await queryClient.invalidateQueries({ queryKey: ['/api/stats'] });
-      
+
       toast({
-        title: "Success",
-        description: "Data refreshed successfully",
+        title: "Data refreshed",
+        description: "Process instances have been updated from Camunda.",
       });
     } catch (error) {
+      console.error('Error refreshing data:', error);
       toast({
-        title: "Error",
-        description: "Failed to refresh data",
+        title: "Refresh failed", 
+        description: "Unable to refresh data from Camunda. Please try again.",
         variant: "destructive",
       });
     }

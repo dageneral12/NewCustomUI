@@ -41,6 +41,8 @@ All entities include JSON variable storage for flexible data handling and proper
 - **Environment Configuration**: Uses standard Camunda environment variables (CAMUNDA_CLIENT_ID, CAMUNDA_CLIENT_SECRET, CAMUNDA_CLUSTER_ID, CAMUNDA_REGION)
 - **Operate URL Construction**: Automatically builds Operate URL from cluster ID and region
 - **Security**: CORS handling and request logging middleware for API monitoring
+- **Retry Logic**: Limited Camunda API polling (max 3 attempts, 5-minute cooldown) to prevent excessive API calls
+- **Manual Refresh**: POST /api/process-instances/refresh endpoint for user-initiated data synchronization
 
 ## External Service Integrations
 - **Camunda Platform**: Integration with Camunda Operate API for process engine connectivity

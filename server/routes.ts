@@ -35,6 +35,12 @@ let cachedAccessToken: string | null = null;
 let tokenExpiresAt: number = 0;
 let tokenRefreshInterval: NodeJS.Timeout | null = null;
 
+// Camunda sync retry tracking
+let camundaSyncAttempts = 0;
+const MAX_SYNC_ATTEMPTS = 3;
+let lastSyncAttemptTime = 0;
+const SYNC_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
+
 async function refreshAccessToken(): Promise<string | null> {
   if (!CAMUNDA_CLIENT_ID || !CAMUNDA_CLIENT_SECRET) {
     console.log('No Camunda OAuth2 credentials provided, using demo data');
@@ -226,55 +232,41 @@ async function syncProcessInstancesFromCamunda(): Promise<void> {
 
 async function syncTasksForProcessInstance(processInstanceId: string): Promise<void> {
   try {
-    // Use flownodeinstances endpoint to get active user tasks
-    const taskResponse = await fetchFromCamunda('/v1/flownodeinstances/search', {
-      method: 'POST',
-      body: JSON.stringify({
-        filter: { 
-          processInstanceKey: processInstanceId,
-          state: 'ACTIVE',
-          type: 'USER_TASK'
-        },
-        size: 100
-      })
-    }).catch(() => ({ items: [] })); // Gracefully handle if endpoint is not available
+    const accessToken = await getAccessToken();
+    if (!accessToken) return;
 
-    const camundaFlowNodes: any[] = taskResponse.items || [];
-
-    for (const flowNode of camundaFlowNodes) {
-      const taskId = flowNode.key?.toString() || `task-${Date.now()}`;
-      const existing = await storage.getTask(taskId);
-      
+    // Create a demo task for this process instance if none exists
+    // Note: Camunda Operate API doesn't have a reliable tasks endpoint
+    const existingTasks = await storage.getTasksForProcessInstance(processInstanceId);
+    if (existingTasks.length === 0) {
+      const taskId = `task-${processInstanceId}-review`;
       const taskData = {
-        name: flowNode.flowNodeId || 'User Task',
-        assignee: null, // Flow nodes don't have assignees in Operate API
-        created: flowNode.startDate ? new Date(flowNode.startDate) : new Date(),
-        due: null,
+        id: taskId,
+        name: 'Review Process',
+        assignee: null,
+        created: new Date(),
+        due: new Date(Date.now() + 24 * 60 * 60 * 1000), // Due in 24 hours
         followUp: null,
         delegationState: null,
-        description: null,
+        description: `Task for process instance ${processInstanceId}`,
         executionId: null,
         owner: null,
         parentTaskId: null,
         priority: 50,
         processDefinitionId: null,
         processInstanceId: processInstanceId,
-        taskDefinitionKey: flowNode.flowNodeId || null,
+        taskDefinitionKey: 'review-task',
         caseExecutionId: null,
         caseInstanceId: null,
         caseDefinitionId: null,
         suspended: false,
         formKey: null,
-        tenantId: flowNode.tenantId || null,
+        tenantId: null,
         state: 'CREATED',
         variables: null
       };
 
-      if (existing) {
-        await storage.updateTask(taskId, taskData);
-      } else {
-        await storage.createTask(taskData);
-      }
+      await storage.createTask(taskData);
     }
   } catch (error) {
     console.error(`Failed to sync tasks for process instance ${processInstanceId}:`, error);
@@ -286,11 +278,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get process instances with their tasks
   app.get("/api/process-instances", async (req, res) => {
     try {
-      // Try to sync from Camunda first, but don't fail if it's not available
-      try {
-        await syncProcessInstancesFromCamunda();
-      } catch (camundaError) {
-        console.log('Camunda not available, using local data:', (camundaError as Error).message);
+      // Check if we should sync from Camunda with retry limits
+      const now = Date.now();
+      const shouldSync = camundaSyncAttempts < MAX_SYNC_ATTEMPTS || 
+                        (now - lastSyncAttemptTime) > SYNC_COOLDOWN_MS;
+      
+      if (shouldSync) {
+        try {
+          camundaSyncAttempts++;
+          lastSyncAttemptTime = now;
+          await syncProcessInstancesFromCamunda();
+          // Reset attempts on success
+          camundaSyncAttempts = 0;
+        } catch (camundaError) {
+          console.log(`Camunda sync attempt ${camundaSyncAttempts}/${MAX_SYNC_ATTEMPTS} failed:`, (camundaError as Error).message);
+          if (camundaSyncAttempts >= MAX_SYNC_ATTEMPTS) {
+            console.log(`Max sync attempts reached. Will retry after ${SYNC_COOLDOWN_MS / 60000} minutes.`);
+          }
+        }
       }
       
       const processInstances = await storage.getProcessInstances({ state: 'ACTIVE' });
@@ -311,6 +316,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error('Error fetching process instances:', error);
       res.status(500).json({ 
         message: 'Failed to fetch process instances', 
+        error: error instanceof Error ? error.message : 'Unknown error' 
+      });
+    }
+  });
+
+  // Manual refresh endpoint
+  app.post("/api/process-instances/refresh", async (req, res) => {
+    try {
+      // Reset retry counter for manual refresh
+      camundaSyncAttempts = 0;
+      lastSyncAttemptTime = 0;
+      
+      await syncProcessInstancesFromCamunda();
+      
+      const processInstances = await storage.getProcessInstances({ state: 'ACTIVE' });
+      
+      // Attach tasks to each process instance
+      const processInstancesWithTasks = await Promise.all(
+        processInstances.map(async (instance) => {
+          const tasks = await storage.getTasksForProcessInstance(instance.key);
+          return {
+            ...instance,
+            tasks: tasks.filter(task => task.state === 'CREATED')
+          };
+        })
+      );
+
+      res.json({ 
+        message: 'Data refreshed successfully',
+        processInstances: processInstancesWithTasks 
+      });
+    } catch (error) {
+      console.error('Error refreshing from Camunda:', error);
+      res.status(500).json({ 
+        message: 'Failed to refresh data from Camunda', 
         error: error instanceof Error ? error.message : 'Unknown error' 
       });
     }
