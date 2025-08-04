@@ -1,0 +1,71 @@
+# Overview
+
+This is a full-stack workflow management application built with Express.js backend and React frontend. The application provides a dashboard for managing business process instances and tasks, similar to Camunda workflow management systems. It features a comprehensive UI for viewing process instances, handling tasks, and completing workflow forms.
+
+# User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+# System Architecture
+
+## Frontend Architecture
+- **Framework**: React with TypeScript using Vite as the build tool
+- **Styling**: Tailwind CSS with shadcn/ui component library for consistent, modern UI components
+- **State Management**: TanStack Query (React Query) for server state management with custom query client configuration
+- **Routing**: Wouter for lightweight client-side routing
+- **Forms**: React Hook Form with Zod validation for type-safe form handling
+- **UI Components**: Extensive use of Radix UI primitives through shadcn/ui for accessibility and customization
+
+## Backend Architecture
+- **Framework**: Express.js with TypeScript for the REST API server
+- **Database ORM**: Drizzle ORM with PostgreSQL dialect for type-safe database operations
+- **Session Management**: Connect-pg-simple for PostgreSQL-based session storage
+- **Development**: Hot module replacement via Vite integration in development mode
+- **Build System**: ESBuild for server bundling and Vite for client bundling
+
+## Data Storage Solutions
+- **Primary Database**: PostgreSQL with Neon Database serverless driver for scalable cloud database operations
+- **Schema Management**: Drizzle Kit for database migrations and schema management
+- **Storage Interface**: Abstract storage interface with in-memory implementation for development/testing
+
+## Database Schema Design
+The application manages three core entities:
+- **Process Instances**: Tracks workflow executions with state, timing, and hierarchy information
+- **Tasks**: Manages individual work items with assignees, priorities, and form associations
+- **Forms**: Stores form definitions and configurations for task completion
+All entities include JSON variable storage for flexible data handling and proper timestamp tracking.
+
+## Authentication and Authorization
+- **Session-based Authentication**: Using Express sessions with PostgreSQL storage
+- **Environment Configuration**: Camunda integration credentials via environment variables
+- **Security**: CORS handling and request logging middleware for API monitoring
+
+## External Service Integrations
+- **Camunda Platform**: Integration with Camunda Operate API for process engine connectivity
+- **Development Tools**: Replit-specific plugins for development environment integration
+- **Monitoring**: Custom request logging with response time tracking and JSON response capture
+
+## API Design Patterns
+- **RESTful Architecture**: Standard HTTP methods with proper status codes and error handling
+- **Type Safety**: Zod schemas for request/response validation with shared types between client and server
+- **Error Handling**: Centralized error middleware with proper HTTP status code mapping
+- **Response Format**: Consistent JSON responses with comprehensive logging
+
+# External Dependencies
+
+## Core Framework Dependencies
+- **Database**: PostgreSQL with Neon serverless driver and Drizzle ORM
+- **UI Framework**: React with Radix UI components via shadcn/ui
+- **Build Tools**: Vite for frontend bundling and ESBuild for backend compilation
+- **Type Safety**: TypeScript with Zod for runtime validation
+
+## Development and Deployment
+- **Development Environment**: Replit-specific tooling and cartographer integration
+- **Session Storage**: connect-pg-simple for PostgreSQL session management
+- **Date Handling**: date-fns for consistent date manipulation across the application
+- **Form Management**: React Hook Form with resolver integration for validation
+
+## Third-party Service Integrations
+- **Camunda Platform**: External workflow engine integration via REST API
+- **Cloud Database**: Neon Database for serverless PostgreSQL hosting
+- **Development Tools**: Replit platform integration for cloud-based development
