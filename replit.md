@@ -37,7 +37,9 @@ All entities include JSON variable storage for flexible data handling and proper
 
 ## Authentication and Authorization
 - **Session-based Authentication**: Using Express sessions with PostgreSQL storage
-- **Environment Configuration**: Camunda integration credentials via environment variables
+- **Camunda OAuth2 Integration**: Automatic token refresh using CLIENT_ID/CLIENT_SECRET every 5 minutes
+- **Environment Configuration**: Uses standard Camunda environment variables (CAMUNDA_CLIENT_ID, CAMUNDA_CLIENT_SECRET, CAMUNDA_CLUSTER_ID, CAMUNDA_REGION)
+- **Operate URL Construction**: Automatically builds Operate URL from cluster ID and region
 - **Security**: CORS handling and request logging middleware for API monitoring
 
 ## External Service Integrations

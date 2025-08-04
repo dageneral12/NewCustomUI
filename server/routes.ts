@@ -5,10 +5,26 @@ import { processInstanceSearchSchema, taskCompletionSchema } from "@shared/schem
 import { z } from "zod";
 
 // Environment variables for Camunda configuration
-const CAMUNDA_OPERATE_URL = process.env.CAMUNDA_OPERATE_URL || process.env.OPERATE_URL || 'http://localhost:8080';
-const CLIENT_ID = process.env.CLIENT_ID || '';
-const CLIENT_SECRET = process.env.CLIENT_SECRET || '';
+const CAMUNDA_CLIENT_ID = process.env.CAMUNDA_CLIENT_ID || '';
+const CAMUNDA_CLIENT_SECRET = process.env.CAMUNDA_CLIENT_SECRET || '';
+const CAMUNDA_CLUSTER_ID = process.env.CAMUNDA_CLUSTER_ID || '';
+const CAMUNDA_REGION = process.env.CAMUNDA_REGION || '';
+
+// Construct URLs from cluster information
+const CAMUNDA_OPERATE_URL = CAMUNDA_CLUSTER_ID && CAMUNDA_REGION 
+  ? `https://${CAMUNDA_REGION}.operate.camunda.io/${CAMUNDA_CLUSTER_ID}`
+  : process.env.CAMUNDA_OPERATE_URL || 'http://localhost:8080';
+
 const OAUTH2_URL = process.env.OAUTH2_URL || 'https://login.cloud.camunda.io/oauth/token';
+
+// Debug logging for configuration
+console.log('Camunda Configuration:');
+console.log(`- Client ID: ${CAMUNDA_CLIENT_ID ? 'Set' : 'Not set'}`);
+console.log(`- Client Secret: ${CAMUNDA_CLIENT_SECRET ? 'Set' : 'Not set'}`);
+console.log(`- Cluster ID: ${CAMUNDA_CLUSTER_ID || 'Not set'}`);
+console.log(`- Region: ${CAMUNDA_REGION || 'Not set'}`);
+console.log(`- Operate URL: ${CAMUNDA_OPERATE_URL}`);
+console.log(`- OAuth2 URL: ${OAUTH2_URL}`);
 
 // OAuth2 token cache and refresh interval
 let cachedAccessToken: string | null = null;
@@ -16,7 +32,7 @@ let tokenExpiresAt: number = 0;
 let tokenRefreshInterval: NodeJS.Timeout | null = null;
 
 async function refreshAccessToken(): Promise<string | null> {
-  if (!CLIENT_ID || !CLIENT_SECRET) {
+  if (!CAMUNDA_CLIENT_ID || !CAMUNDA_CLIENT_SECRET) {
     console.log('No Camunda OAuth2 credentials provided, using demo data');
     return null;
   }
@@ -31,8 +47,8 @@ async function refreshAccessToken(): Promise<string | null> {
       body: new URLSearchParams({
         grant_type: 'client_credentials',
         audience: 'operate.camunda.io',
-        client_id: CLIENT_ID,
-        client_secret: CLIENT_SECRET,
+        client_id: CAMUNDA_CLIENT_ID,
+        client_secret: CAMUNDA_CLIENT_SECRET,
       }),
     });
 
@@ -64,7 +80,7 @@ async function getAccessToken(): Promise<string | null> {
 }
 
 function startTokenRefreshInterval(): void {
-  if (!CLIENT_ID || !CLIENT_SECRET) {
+  if (!CAMUNDA_CLIENT_ID || !CAMUNDA_CLIENT_SECRET) {
     return;
   }
 
