@@ -6,55 +6,82 @@ import { z } from "zod";
 
 // Environment variables for Camunda configuration
 const CAMUNDA_OPERATE_URL = process.env.CAMUNDA_OPERATE_URL || process.env.OPERATE_URL || 'http://localhost:8080';
-const CAMUNDA_API_TOKEN = process.env.CAMUNDA_API_TOKEN || process.env.API_TOKEN || process.env.OPERATE_TOKEN || '';
 const CLIENT_ID = process.env.CLIENT_ID || '';
 const CLIENT_SECRET = process.env.CLIENT_SECRET || '';
 const OAUTH2_URL = process.env.OAUTH2_URL || 'https://login.cloud.camunda.io/oauth/token';
 
-// OAuth2 token cache
+// OAuth2 token cache and refresh interval
 let cachedAccessToken: string | null = null;
 let tokenExpiresAt: number = 0;
+let tokenRefreshInterval: NodeJS.Timeout | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (!CLIENT_ID || !CLIENT_SECRET) {
+    console.log('No Camunda OAuth2 credentials provided, using demo data');
+    return null;
+  }
+
+  try {
+    console.log('Refreshing Camunda access token...');
+    const response = await fetch(OAUTH2_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        grant_type: 'client_credentials',
+        audience: 'operate.camunda.io',
+        client_id: CLIENT_ID,
+        client_secret: CLIENT_SECRET,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`OAuth2 failed: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    cachedAccessToken = data.access_token;
+    tokenExpiresAt = Date.now() + (data.expires_in * 1000); // expires_in is in seconds, convert to ms
+    
+    console.log(`Camunda access token refreshed, expires in ${data.expires_in} seconds`);
+    return cachedAccessToken;
+  } catch (error) {
+    console.error('Failed to refresh Camunda access token:', error);
+    cachedAccessToken = null;
+    return null;
+  }
+}
 
 async function getAccessToken(): Promise<string | null> {
-  // Return cached token if still valid
-  if (cachedAccessToken && Date.now() < tokenExpiresAt) {
+  // Return cached token if still valid (with 30 second buffer)
+  if (cachedAccessToken && Date.now() < (tokenExpiresAt - 30000)) {
     return cachedAccessToken;
   }
 
-  // If we have CLIENT_ID and CLIENT_SECRET, use OAuth2
-  if (CLIENT_ID && CLIENT_SECRET) {
-    try {
-      const response = await fetch(OAUTH2_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: new URLSearchParams({
-          grant_type: 'client_credentials',
-          audience: 'operate.camunda.io',
-          client_id: CLIENT_ID,
-          client_secret: CLIENT_SECRET,
-        }),
-      });
+  // Refresh token if we have credentials
+  return await refreshAccessToken();
+}
 
-      if (!response.ok) {
-        throw new Error(`OAuth2 failed: ${response.status}`);
-      }
-
-      const data = await response.json();
-      cachedAccessToken = data.access_token;
-      // Set expiration to 90% of actual expiration to ensure we refresh before it expires
-      tokenExpiresAt = Date.now() + (data.expires_in * 900); // expires_in is in seconds, convert to ms and use 90%
-      
-      return cachedAccessToken;
-    } catch (error) {
-      console.error('OAuth2 authentication failed:', error);
-      return null;
-    }
+function startTokenRefreshInterval(): void {
+  if (!CLIENT_ID || !CLIENT_SECRET) {
+    return;
   }
 
-  // Fall back to API token if available
-  return CAMUNDA_API_TOKEN || null;
+  // Clear existing interval if any
+  if (tokenRefreshInterval) {
+    clearInterval(tokenRefreshInterval);
+  }
+
+  // Initial token fetch
+  refreshAccessToken();
+
+  // Set up automatic refresh every 5 minutes (300 seconds)
+  tokenRefreshInterval = setInterval(async () => {
+    await refreshAccessToken();
+  }, 300000); // 300 seconds = 5 minutes
+
+  console.log('Started Camunda token refresh interval (every 5 minutes)');
 }
 
 interface CamundaProcessInstance {
@@ -289,7 +316,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = taskCompletionSchema.parse(req.body);
 
       // First, try to complete the task in Camunda
-      if (CAMUNDA_API_TOKEN) {
+      const accessToken = await getAccessToken();
+      if (accessToken) {
         try {
           await fetchFromCamunda(`/v1/tasks/${taskId}/complete`, {
             method: 'POST',
@@ -353,7 +381,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let processInstanceKey: string;
       
       // Try to start process instance in Camunda
-      if (CAMUNDA_API_TOKEN) {
+      const accessToken = await getAccessToken();
+      if (accessToken) {
         try {
           const camundaResponse = await fetchFromCamunda('/v1/process-instances', {
             method: 'POST',
@@ -397,7 +426,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // If Camunda failed or not available, create local demo instance
-      if (!CAMUNDA_API_TOKEN || processInstanceKey.startsWith('demo-')) {
+      if (!accessToken || processInstanceKey.startsWith('demo-')) {
         const processInstanceData = {
           key: processInstanceKey,
           processVersion: 1,
@@ -524,6 +553,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     }
   });
+
+  // Initialize the Camunda token refresh interval
+  startTokenRefreshInterval();
 
   const httpServer = createServer(app);
   return httpServer;
