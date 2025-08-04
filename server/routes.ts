@@ -222,51 +222,52 @@ async function syncProcessInstancesFromCamunda(): Promise<void> {
 
 async function syncTasksForProcessInstance(processInstanceId: string): Promise<void> {
   try {
-    // Note: This is a simplified approach. In a real implementation, 
-    // you might need to use Camunda's Task API or Zeebe API depending on your setup
-    const taskResponse = await fetchFromCamunda('/v1/tasks/search', {
+    // Use flownodeinstances endpoint to get active user tasks
+    const taskResponse = await fetchFromCamunda('/v1/flownodeinstances/search', {
       method: 'POST',
       body: JSON.stringify({
         filter: { 
-          processInstanceId: processInstanceId,
-          state: 'CREATED'
+          processInstanceKey: processInstanceId,
+          state: 'ACTIVE',
+          type: 'USER_TASK'
         },
         size: 100
       })
-    }).catch(() => ({ items: [] })); // Gracefully handle if tasks endpoint is not available
+    }).catch(() => ({ items: [] })); // Gracefully handle if endpoint is not available
 
-    const camundaTasks: CamundaTask[] = taskResponse.items || [];
+    const camundaFlowNodes: any[] = taskResponse.items || [];
 
-    for (const camundaTask of camundaTasks) {
-      const existing = await storage.getTask(camundaTask.id);
+    for (const flowNode of camundaFlowNodes) {
+      const taskId = flowNode.key?.toString() || `task-${Date.now()}`;
+      const existing = await storage.getTask(taskId);
       
       const taskData = {
-        name: camundaTask.name || 'Unnamed Task',
-        assignee: camundaTask.assignee || null,
-        created: new Date(camundaTask.created),
-        due: camundaTask.due ? new Date(camundaTask.due) : null,
-        followUp: camundaTask.followUp ? new Date(camundaTask.followUp) : null,
-        delegationState: camundaTask.delegationState || null,
-        description: camundaTask.description || null,
-        executionId: camundaTask.executionId || null,
-        owner: camundaTask.owner || null,
-        parentTaskId: camundaTask.parentTaskId || null,
-        priority: camundaTask.priority || 50,
-        processDefinitionId: camundaTask.processDefinitionId || null,
-        processInstanceId: camundaTask.processInstanceId,
-        taskDefinitionKey: camundaTask.taskDefinitionKey || null,
-        caseExecutionId: camundaTask.caseExecutionId || null,
-        caseInstanceId: camundaTask.caseInstanceId || null,
-        caseDefinitionId: camundaTask.caseDefinitionId || null,
-        suspended: camundaTask.suspended || false,
-        formKey: camundaTask.formKey || null,
-        tenantId: camundaTask.tenantId || null,
+        name: flowNode.flowNodeId || 'User Task',
+        assignee: null, // Flow nodes don't have assignees in Operate API
+        created: flowNode.startDate ? new Date(flowNode.startDate) : new Date(),
+        due: null,
+        followUp: null,
+        delegationState: null,
+        description: null,
+        executionId: null,
+        owner: null,
+        parentTaskId: null,
+        priority: 50,
+        processDefinitionId: null,
+        processInstanceId: processInstanceId,
+        taskDefinitionKey: flowNode.flowNodeId || null,
+        caseExecutionId: null,
+        caseInstanceId: null,
+        caseDefinitionId: null,
+        suspended: false,
+        formKey: null,
+        tenantId: flowNode.tenantId || null,
         state: 'CREATED',
         variables: null
       };
 
       if (existing) {
-        await storage.updateTask(camundaTask.id, taskData);
+        await storage.updateTask(taskId, taskData);
       } else {
         await storage.createTask(taskData);
       }
