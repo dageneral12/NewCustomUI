@@ -217,12 +217,14 @@ export default function ProcessGroupCard({ processGroup, onTaskClick, onStartNew
                                     )}
                                   </div>
                                   <div className="flex items-center space-x-4 text-sm text-gray-600">
-                                    {task.assignee && (
-                                      <div className="flex items-center space-x-1">
-                                        <User className="h-3 w-3" />
-                                        <span>{task.assignee}</span>
-                                      </div>
-                                    )}
+                                    <div className="flex items-center space-x-1">
+                                      <User className="h-3 w-3" />
+                                      {task.assignee ? (
+                                        <span className="text-blue-600 font-medium">{task.assignee}</span>
+                                      ) : (
+                                        <span className="text-gray-500 italic">Unassigned</span>
+                                      )}
+                                    </div>
                                     {task.due && (
                                       <div className="flex items-center space-x-1">
                                         <Clock className="h-3 w-3" />

@@ -429,11 +429,76 @@ async function syncProcessInstancesFromCamunda(): Promise<void> {
 
 async function syncTasksForProcessInstance(processInstanceId: string): Promise<void> {
   try {
-    const accessToken = await getOperateAccessToken();
-    if (!accessToken) return;
+    // Try to get real tasks from Tasklist API first
+    const tasklistAccessToken = await getTasklistAccessToken();
+    if (tasklistAccessToken) {
+      try {
+        // Search for tasks in this process instance using Tasklist API
+        const tasksResponse = await fetchFromCamundaTasklist('/v1/tasks/search', {
+          method: 'POST',
+          body: JSON.stringify({
+            processInstanceKey: processInstanceId,
+            state: 'CREATED',
+            pageSize: 100
+          })
+        });
+        
+        const tasklistTasks = Array.isArray(tasksResponse) ? tasksResponse : [];
+        
+        // Clear existing synthetic tasks for this process instance
+        const existingTasks = await storage.getTasksForProcessInstance(processInstanceId);
+        for (const existingTask of existingTasks) {
+          if (existingTask.id.startsWith('task-')) {
+            await storage.deleteTask(existingTask.id);
+          }
+        }
+        
+        // Sync each real task to local storage with proper assignment info
+        for (const tasklistTask of tasklistTasks) {
+          const taskData = {
+            id: tasklistTask.id,
+            name: tasklistTask.name || 'Unnamed Task',
+            assignee: tasklistTask.assignee || null, // Real assignee from Tasklist API
+            created: new Date(tasklistTask.creationDate),
+            due: tasklistTask.dueDate ? new Date(tasklistTask.dueDate) : null,
+            followUp: tasklistTask.followUpDate ? new Date(tasklistTask.followUpDate) : null,
+            delegationState: null,
+            description: tasklistTask.name || `Task for process instance ${processInstanceId}`,
+            executionId: null,
+            owner: null,
+            parentTaskId: null,
+            priority: tasklistTask.priority || 50,
+            processDefinitionId: tasklistTask.processDefinitionKey,
+            processInstanceId: processInstanceId,
+            taskDefinitionKey: tasklistTask.taskDefinitionId,
+            caseExecutionId: null,
+            caseInstanceId: null,
+            caseDefinitionId: null,
+            suspended: false,
+            formKey: tasklistTask.formKey,
+            tenantId: tasklistTask.tenantId,
+            state: tasklistTask.taskState === 'CREATED' ? 'CREATED' : 'COMPLETED',
+            variables: null
+          };
 
-    // Create a demo task for this process instance if none exists
-    // Note: Camunda Operate API doesn't have a reliable tasks endpoint
+          const existingTask = await storage.getTask(tasklistTask.id);
+          if (existingTask) {
+            await storage.updateTask(tasklistTask.id, taskData);
+          } else {
+            await storage.createTask(taskData);
+          }
+        }
+        return; // Successfully synced with Tasklist API
+      } catch (tasklistError) {
+        console.error(`Failed to sync tasks from Tasklist API for process instance ${processInstanceId}:`, tasklistError);
+        // Fall through to demo task creation
+      }
+    }
+
+    // Fallback: Create a demo task if Tasklist API is not available or fails
+    const operateAccessToken = await getOperateAccessToken();
+    if (!operateAccessToken) return;
+
     const existingTasks = await storage.getTasksForProcessInstance(processInstanceId);
     if (existingTasks.length === 0) {
       const taskId = `task-${processInstanceId}-review`;
@@ -445,7 +510,7 @@ async function syncTasksForProcessInstance(processInstanceId: string): Promise<v
         due: new Date(Date.now() + 24 * 60 * 60 * 1000), // Due in 24 hours
         followUp: null,
         delegationState: null,
-        description: `Task for process instance ${processInstanceId}`,
+        description: `Demo task for process instance ${processInstanceId}`,
         executionId: null,
         owner: null,
         parentTaskId: null,
@@ -662,7 +727,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get real tasks from Tasklist API (for debugging)
+  // Get task by ID using Tasklist API
+  app.get("/api/tasklist/tasks/:taskId", async (req, res) => {
+    try {
+      const { taskId } = req.params;
+      const accessToken = await getTasklistAccessToken();
+      if (!accessToken) {
+        return res.status(503).json({ message: 'Camunda Tasklist API not available' });
+      }
+
+      try {
+        // Fetch specific task from Camunda Tasklist API
+        const taskResponse = await fetchFromCamundaTasklist(`/v1/tasks/${taskId}`, {
+          method: 'GET'
+        });
+        
+        res.json(taskResponse);
+      } catch (error) {
+        console.error('Failed to fetch Tasklist task by ID:', error);
+        res.status(500).json({ 
+          message: 'Failed to fetch task from Camunda Tasklist',
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
+      }
+    } catch (error) {
+      console.error('Error in Tasklist task by ID endpoint:', error);
+      res.status(500).json({ 
+        message: 'Internal server error',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // Get all real tasks from Tasklist API
   app.get("/api/tasklist/tasks", async (req, res) => {
     try {
       const accessToken = await getTasklistAccessToken();
