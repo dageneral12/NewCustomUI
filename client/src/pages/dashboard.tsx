@@ -210,7 +210,14 @@ export default function Dashboard() {
         <header className="bg-white border-b border-gray-200 shadow-sm">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex justify-between items-center h-16">
-              <h1 className="text-2xl font-bold text-mg-green-900">M&G Process Portal</h1>
+              <div className="flex items-center">
+                <img 
+                  src="https://www.mandg.com/~/media/Images/M/MandG-Plc/logo/mandg-plc-logo.png?h=375&iar=0&w=375" 
+                  alt="M&G Logo" 
+                  className="h-10 w-auto mr-4"
+                />
+                <h1 className="text-2xl font-bold text-mg-green-900">M&G Process Portal</h1>
+              </div>
             </div>
           </div>
         </header>
@@ -248,6 +255,11 @@ export default function Dashboard() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center">
+              <img 
+                src="https://www.mandg.com/~/media/Images/M/MandG-Plc/logo/mandg-plc-logo.png?h=375&iar=0&w=375" 
+                alt="M&G Logo" 
+                className="h-10 w-auto mr-4"
+              />
               <h1 className="text-2xl font-bold text-mg-green-900">M&G Process Portal</h1>
               <nav className="hidden md:ml-10 md:flex md:space-x-8">
                 <span className="text-mg-green-900 font-medium border-b-2 border-mg-green-600 pb-2">
