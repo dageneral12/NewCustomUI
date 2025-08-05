@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,7 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { formatDistanceToNow } from "date-fns";
-import { Clock, User, AlertTriangle, FileText, Save, X } from "lucide-react";
+import { Clock, User, AlertTriangle, FileText, Save, X, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
 interface Task {
   id: string;
@@ -33,6 +34,32 @@ interface TaskFormModalProps {
 export default function TaskFormModal({ task, isOpen, onClose, onComplete }: TaskFormModalProps) {
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Fetch process variables for the task's process instance
+  const { data: variablesData, isLoading: variablesLoading } = useQuery({
+    queryKey: ['/api/process-instances', task?.processInstanceId, 'variables'],
+    enabled: !!task && isOpen,
+  });
+
+  interface ProcessVariablesResponse {
+    variables: Record<string, any>;
+  }
+
+  const processVariables = (variablesData as ProcessVariablesResponse)?.variables || {};
+
+  // Initialize form data with process variables when they load
+  useEffect(() => {
+    if (processVariables && Object.keys(processVariables).length > 0) {
+      setFormData(prev => ({ ...prev, ...processVariables }));
+    }
+  }, [processVariables]);
+
+  // Reset form when task changes or modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      setFormData({});
+    }
+  }, [isOpen, task]);
 
   if (!task) return null;
 
@@ -65,34 +92,65 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
 
   const isOverdue = task.due && new Date(task.due) < new Date();
 
-  // Generate sample form fields based on task type
+  // Generate form fields based on process variables and task context
   const getFormFields = () => {
-    if (task.formKey?.includes('credit')) {
-      return [
-        { key: 'applicantName', label: 'Applicant Name', type: 'text', required: true },
-        { key: 'loanAmount', label: 'Loan Amount', type: 'number', required: true },
-        { key: 'creditScore', label: 'Credit Score', type: 'number', required: true },
-        { key: 'decision', label: 'Decision', type: 'select', options: ['approve', 'reject', 'review'], required: true },
-        { key: 'comments', label: 'Comments', type: 'textarea', required: false }
-      ];
-    } else if (task.formKey?.includes('document')) {
-      return [
-        { key: 'documentType', label: 'Document Type', type: 'select', options: ['id', 'address', 'income'], required: true },
-        { key: 'verified', label: 'Verification Status', type: 'select', options: ['verified', 'rejected', 'pending'], required: true },
-        { key: 'notes', label: 'Verification Notes', type: 'textarea', required: false }
-      ];
-    } else if (task.formKey?.includes('risk')) {
-      return [
-        { key: 'riskScore', label: 'Risk Score (1-10)', type: 'number', required: true },
-        { key: 'riskCategory', label: 'Risk Category', type: 'select', options: ['low', 'medium', 'high'], required: true },
-        { key: 'mitigation', label: 'Risk Mitigation', type: 'textarea', required: false }
-      ];
-    } else {
-      return [
-        { key: 'status', label: 'Status', type: 'select', options: ['completed', 'pending', 'rejected'], required: true },
-        { key: 'notes', label: 'Notes', type: 'textarea', required: false }
-      ];
+    const fields = [];
+    
+    // Add common fields that appear in most processes
+    if (!('customerName' in processVariables)) {
+      fields.push({ key: 'customerName', label: 'Customer Name', type: 'text', required: false });
     }
+    
+    // Generate fields based on existing process variables
+    Object.keys(processVariables).forEach(varName => {
+      if (varName === 'customerName') return; // Already handled above
+      
+      const value = processVariables[varName];
+      let fieldType = 'text';
+      
+      // Determine field type based on variable value
+      if (typeof value === 'number') {
+        fieldType = 'number';
+      } else if (typeof value === 'boolean') {
+        fieldType = 'select';
+      }
+      
+      fields.push({
+        key: varName,
+        label: varName.charAt(0).toUpperCase() + varName.slice(1).replace(/([A-Z])/g, ' $1'),
+        type: fieldType,
+        required: false,
+        options: fieldType === 'select' && typeof value === 'boolean' ? ['true', 'false'] : undefined
+      });
+    });
+    
+    // Add task-specific fields based on task type
+    if (task.formKey?.includes('credit') || task.name?.toLowerCase().includes('credit')) {
+      fields.push(
+        { key: 'creditScore', label: 'Credit Score', type: 'number', required: false },
+        { key: 'decision', label: 'Decision', type: 'select', options: ['approve', 'reject', 'review'], required: true }
+      );
+    } else if (task.formKey?.includes('document') || task.name?.toLowerCase().includes('document')) {
+      fields.push(
+        { key: 'documentType', label: 'Document Type', type: 'select', options: ['id', 'address', 'income'], required: false },
+        { key: 'verified', label: 'Verification Status', type: 'select', options: ['verified', 'rejected', 'pending'], required: true }
+      );
+    } else if (task.formKey?.includes('risk') || task.name?.toLowerCase().includes('risk')) {
+      fields.push(
+        { key: 'riskScore', label: 'Risk Score (1-10)', type: 'number', required: false },
+        { key: 'riskCategory', label: 'Risk Category', type: 'select', options: ['low', 'medium', 'high'], required: true }
+      );
+    }
+    
+    // Always add a general status/decision field if not already present
+    if (!fields.some(f => f.key === 'status' || f.key === 'decision')) {
+      fields.push({ key: 'status', label: 'Status', type: 'select', options: ['completed', 'pending', 'rejected'], required: true });
+    }
+    
+    // Add comments field
+    fields.push({ key: 'comments', label: 'Comments', type: 'textarea', required: false });
+    
+    return fields;
   };
 
   const formFields = getFormFields();
@@ -158,8 +216,29 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
 
           <Separator />
 
+          {/* Process Variables Display */}
+          {Object.keys(processVariables).length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-sm font-medium text-muted-foreground">Current Process Variables:</h4>
+              <div className="grid grid-cols-2 gap-2 p-3 bg-muted/30 rounded-md border text-xs">
+                {Object.entries(processVariables).map(([key, value]) => (
+                  <div key={key} className="flex flex-col">
+                    <span className="font-medium text-muted-foreground">{key}:</span>
+                    <span className="font-mono">{JSON.stringify(value)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Task Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {variablesLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin mr-2" />
+              <span className="text-sm text-muted-foreground">Loading process variables...</span>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-4">
               {formFields.map((field) => (
                 <div key={field.key} className="space-y-2">
@@ -245,6 +324,7 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
               </Button>
             </div>
           </form>
+          )}
         </div>
       </DialogContent>
     </Dialog>

@@ -282,6 +282,35 @@ async function syncProcessInstancesFromCamunda(): Promise<void> {
     for (const camundaInstance of camundaInstances) {
       const existing = await storage.getProcessInstance(camundaInstance.key.toString());
       
+      // Fetch process variables from Camunda
+      let processVariables = null;
+      try {
+        const variablesResponse = await fetchFromCamunda(`/v1/variables/search`, {
+          method: 'POST',
+          body: JSON.stringify({
+            filter: { 
+              processInstanceKey: camundaInstance.key.toString(),
+              scopeKey: camundaInstance.key.toString()
+            },
+            size: 100
+          })
+        });
+        
+        // Convert variables array to object
+        if (variablesResponse.items && variablesResponse.items.length > 0) {
+          processVariables = {};
+          for (const variable of variablesResponse.items) {
+            if (variable.name) {
+              processVariables[variable.name] = variable.value;
+            }
+          }
+        }
+      } catch (variableError) {
+        console.error(`Failed to fetch variables for process instance ${camundaInstance.key}:`, variableError);
+        // Keep existing variables if fetch fails
+        processVariables = existing?.variables || null;
+      }
+      
       const processInstanceData = {
         key: camundaInstance.key.toString(),
         processVersion: camundaInstance.processVersion,
@@ -296,7 +325,7 @@ async function syncProcessInstancesFromCamunda(): Promise<void> {
         processDefinitionKey: camundaInstance.processDefinitionKey.toString(),
         tenantId: camundaInstance.tenantId || null,
         parentProcessInstanceKey: camundaInstance.parentProcessInstanceKey?.toString() || null,
-        variables: existing?.variables || null
+        variables: processVariables
       };
 
       if (existing) {
@@ -461,7 +490,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = taskCompletionSchema.parse(req.body);
 
       // First, try to complete the task in Camunda
-      const accessToken = await getAccessToken();
+      const accessToken = await getOperateAccessToken();
       if (accessToken) {
         try {
           await fetchFromCamunda(`/v1/tasks/${taskId}/complete`, {
@@ -542,6 +571,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     } catch (error) {
       console.error('Error in process definitions endpoint:', error);
+      res.status(500).json({ 
+        message: 'Internal server error',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // Get process variables for a process instance
+  app.get("/api/process-instances/:processInstanceKey/variables", async (req, res) => {
+    try {
+      const { processInstanceKey } = req.params;
+      
+      const accessToken = await getOperateAccessToken();
+      if (!accessToken) {
+        return res.status(503).json({ message: 'Camunda Operate API not available' });
+      }
+
+      try {
+        // Fetch variables from Camunda Operate API
+        const variablesResponse = await fetchFromCamunda(`/v1/variables/search`, {
+          method: 'POST',
+          body: JSON.stringify({
+            filter: { 
+              processInstanceKey: processInstanceKey,
+              scopeKey: processInstanceKey
+            },
+            size: 100
+          })
+        });
+        
+        // Convert variables array to object
+        const variables: Record<string, any> = {};
+        if (variablesResponse.items && variablesResponse.items.length > 0) {
+          for (const variable of variablesResponse.items) {
+            variables[variable.name] = variable.value;
+          }
+        }
+        
+        res.json({ variables });
+      } catch (error) {
+        console.error('Failed to fetch process variables:', error);
+        res.status(500).json({ 
+          message: 'Failed to fetch process variables from Camunda',
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
+      }
+    } catch (error) {
+      console.error('Error in process variables endpoint:', error);
       res.status(500).json({ 
         message: 'Internal server error',
         error: error instanceof Error ? error.message : 'Unknown error'
