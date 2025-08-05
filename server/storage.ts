@@ -10,6 +10,7 @@ export interface IStorage {
   
   // Task operations
   getTask(id: string): Promise<Task | undefined>;
+  getTasks(): Promise<Task[]>;
   getTasksForProcessInstance(processInstanceId: string): Promise<Task[]>;
   createTask(task: InsertTask): Promise<Task>;
   updateTask(id: string, updates: Partial<Task>): Promise<Task>;
@@ -266,6 +267,10 @@ export class MemStorage implements IStorage {
 
   async getTask(id: string): Promise<Task | undefined> {
     return this.tasks.get(id);
+  }
+
+  async getTasks(): Promise<Task[]> {
+    return Array.from(this.tasks.values());
   }
 
   async getTasksForProcessInstance(processInstanceId: string): Promise<Task[]> {

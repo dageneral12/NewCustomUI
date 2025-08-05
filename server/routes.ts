@@ -418,12 +418,82 @@ async function syncProcessInstancesFromCamunda(): Promise<void> {
         await storage.createProcessInstance(processInstanceData);
       }
 
-      // Fetch and sync tasks for this process instance
-      await syncTasksForProcessInstance(camundaInstance.key.toString());
+      // Note: Tasks will be synced in batch after all process instances are processed
     }
+
+    // Batch sync all tasks once instead of per process instance
+    await syncAllTasksFromTasklist();
   } catch (error) {
     console.error('Failed to sync process instances from Camunda:', error);
     throw error;
+  }
+}
+
+async function syncAllTasksFromTasklist(): Promise<void> {
+  try {
+    const tasklistAccessToken = await getTasklistAccessToken();
+    if (!tasklistAccessToken) {
+      console.log('Tasklist API not available, skipping task sync');
+      return;
+    }
+
+    // Get all active tasks from Tasklist API in one call
+    const tasksResponse = await fetchFromCamundaTasklist('/v1/tasks/search', {
+      method: 'POST',
+      body: JSON.stringify({
+        state: 'CREATED',
+        pageSize: 1000
+      })
+    });
+    
+    const tasklistTasks = Array.isArray(tasksResponse) ? tasksResponse : [];
+    console.log(`Syncing ${tasklistTasks.length} tasks from Tasklist API`);
+    
+    // Clear all existing synthetic tasks
+    const allTasks = await storage.getTasks();
+    for (const existingTask of allTasks) {
+      if (existingTask.id.startsWith('task-')) {
+        await storage.deleteTask(existingTask.id);
+      }
+    }
+    
+    // Sync each real task
+    for (const tasklistTask of tasklistTasks) {
+      const taskData = {
+        id: tasklistTask.id,
+        name: tasklistTask.name || 'Unnamed Task',
+        assignee: tasklistTask.assignee || null,
+        created: new Date(tasklistTask.creationDate),
+        due: tasklistTask.dueDate ? new Date(tasklistTask.dueDate) : null,
+        followUp: tasklistTask.followUpDate ? new Date(tasklistTask.followUpDate) : null,
+        delegationState: null,
+        description: tasklistTask.name || `Task from process instance ${tasklistTask.processInstanceKey}`,
+        executionId: null,
+        owner: null,
+        parentTaskId: null,
+        priority: tasklistTask.priority || 50,
+        processDefinitionId: tasklistTask.processDefinitionKey,
+        processInstanceId: tasklistTask.processInstanceKey,
+        taskDefinitionKey: tasklistTask.taskDefinitionId,
+        caseExecutionId: null,
+        caseInstanceId: null,
+        caseDefinitionId: null,
+        suspended: false,
+        formKey: tasklistTask.formKey,
+        tenantId: tasklistTask.tenantId,
+        state: tasklistTask.taskState === 'CREATED' ? 'CREATED' : 'COMPLETED',
+        variables: null
+      };
+
+      const existingTask = await storage.getTask(tasklistTask.id);
+      if (existingTask) {
+        await storage.updateTask(tasklistTask.id, taskData);
+      } else {
+        await storage.createTask(taskData);
+      }
+    }
+  } catch (error) {
+    console.error('Failed to sync all tasks from Tasklist API:', error);
   }
 }
 
