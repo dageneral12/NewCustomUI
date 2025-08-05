@@ -9,6 +9,7 @@ export const processInstances = pgTable("process_instances", {
   processVersion: integer("process_version").notNull(),
   processVersionTag: text("process_version_tag"),
   bpmnProcessId: text("bpmn_process_id").notNull(),
+  processName: text("process_name"), // Add process name field
   parentKey: varchar("parent_key"),
   parentFlowNodeInstanceKey: varchar("parent_flow_node_instance_key"),
   startDate: timestamp("start_date").notNull(),

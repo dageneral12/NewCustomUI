@@ -35,6 +35,7 @@ interface ProcessInstance {
   id: string;
   key: string;
   bpmnProcessId: string;
+  processName?: string;
   processVersion: number;
   startDate: string;
   endDate?: string | null;
@@ -192,7 +193,7 @@ export default function Dashboard() {
       existingGroup.instances.push(instance);
     } else {
       groups.push({
-        processName: instance.bpmnProcessId
+        processName: instance.processName || instance.bpmnProcessId
           .split('-')
           .map(word => word.charAt(0).toUpperCase() + word.slice(1))
           .join(' '),

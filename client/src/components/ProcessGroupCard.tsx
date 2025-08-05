@@ -23,6 +23,7 @@ interface ProcessInstance {
   id: string;
   key: string;
   bpmnProcessId: string;
+  processName?: string;
   processVersion: number;
   startDate: string;
   endDate?: string | null;

@@ -362,9 +362,29 @@ async function syncProcessInstancesFromCamunda(): Promise<void> {
 
     const camundaInstances: CamundaProcessInstance[] = camundaResponse.items || [];
 
+    // Fetch process definitions to get proper process names
+    const processDefinitionsResponse = await fetchFromCamunda('/v1/process-definitions/search', {
+      method: 'POST',
+      body: JSON.stringify({
+        size: 100,
+        sort: [{ field: 'key', order: 'DESC' }]
+      })
+    });
+
+    const processDefinitions = processDefinitionsResponse.items || [];
+    const processDefinitionMap = new Map();
+    
+    // Create a map of process definition keys to names
+    for (const definition of processDefinitions) {
+      processDefinitionMap.set(definition.key.toString(), definition.name || definition.bpmnProcessId);
+    }
+
     // Sync each process instance to local storage
     for (const camundaInstance of camundaInstances) {
       const existing = await storage.getProcessInstance(camundaInstance.key.toString());
+      
+      // Get the process name from the definition map
+      const processName = processDefinitionMap.get(camundaInstance.processDefinitionKey.toString()) || camundaInstance.bpmnProcessId;
       
       // Fetch process variables from Camunda
       let processVariables = null;
@@ -400,6 +420,7 @@ async function syncProcessInstancesFromCamunda(): Promise<void> {
         processVersion: camundaInstance.processVersion,
         processVersionTag: camundaInstance.processVersionTag || null,
         bpmnProcessId: camundaInstance.bpmnProcessId,
+        processName: processName, // Add the actual process name
         parentKey: camundaInstance.parentKey?.toString() || null,
         parentFlowNodeInstanceKey: camundaInstance.parentFlowNodeInstanceKey?.toString() || null,
         startDate: new Date(camundaInstance.startDate),
