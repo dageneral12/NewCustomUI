@@ -35,9 +35,9 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Fetch process variables for the task's process instance
+  // Fetch task variables using Tasklist API
   const { data: variablesData, isLoading: variablesLoading } = useQuery({
-    queryKey: ['/api/process-instances', task?.processInstanceId, 'variables'],
+    queryKey: ['/api/tasks', task?.id, 'variables'],
     enabled: !!task && isOpen,
   });
 

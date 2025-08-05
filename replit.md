@@ -46,6 +46,8 @@ All entities include JSON variable storage for flexible data handling and proper
 - **Manual Refresh**: POST /api/process-instances/refresh endpoint for user-initiated data synchronization
 - **Process Creation**: Full integration with Camunda REST API `/v2/process-instances` endpoint for creating real process instances
 - **Process Definitions**: Fetches available deployed processes via Operate API `/v1/process-definitions/search` endpoint
+- **Task Variables**: Complete integration with Camunda Tasklist API `/v1/tasks/{taskId}/variables/search` endpoint for loading real process variables in forms
+- **Triple Authentication**: Separate OAuth2 tokens for Operate API (`operate.camunda.io`), REST API (`zeebe.camunda.io`), and Tasklist API (`tasklist.camunda.io`)
 
 ## External Service Integrations
 - **Camunda Platform**: Integration with Camunda Operate API for process engine connectivity

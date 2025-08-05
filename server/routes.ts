@@ -23,6 +23,10 @@ const CAMUNDA_REST_API_URL = CAMUNDA_CLUSTER_ID && CAMUNDA_REGION
   ? `https://${CAMUNDA_REGION}.zeebe.camunda.io/${CAMUNDA_CLUSTER_ID}`
   : process.env.CAMUNDA_REST_API_URL || 'http://localhost:8080';
 
+const CAMUNDA_TASKLIST_URL = CAMUNDA_CLUSTER_ID && CAMUNDA_REGION 
+  ? `https://${CAMUNDA_REGION}.tasklist.camunda.io/${CAMUNDA_CLUSTER_ID}`
+  : process.env.CAMUNDA_TASKLIST_URL || 'http://localhost:8080';
+
 const OAUTH2_URL = process.env.OAUTH2_URL || 'https://login.cloud.camunda.io/oauth/token';
 
 // Debug logging for configuration
@@ -33,6 +37,7 @@ console.log(`- Cluster ID: ${CAMUNDA_CLUSTER_ID || 'Not set'}`);
 console.log(`- Region: ${CAMUNDA_REGION || 'Not set'}`);
 console.log(`- Operate URL: ${CAMUNDA_OPERATE_URL}`);
 console.log(`- REST API URL: ${CAMUNDA_REST_API_URL}`);
+console.log(`- Tasklist URL: ${CAMUNDA_TASKLIST_URL}`);
 console.log(`- OAuth2 URL: ${OAUTH2_URL}`);
 
 // OAuth2 token cache and refresh interval
@@ -40,6 +45,8 @@ let operateAccessToken: string | null = null;
 let operateTokenExpiresAt: number = 0;
 let restApiAccessToken: string | null = null;
 let restApiTokenExpiresAt: number = 0;
+let tasklistAccessToken: string | null = null;
+let tasklistTokenExpiresAt: number = 0;
 let tokenRefreshInterval: NodeJS.Timeout | null = null;
 
 // Camunda sync retry tracking
@@ -124,6 +131,44 @@ async function refreshRestApiAccessToken(): Promise<string | null> {
   }
 }
 
+async function refreshTasklistAccessToken(): Promise<string | null> {
+  if (!CAMUNDA_CLIENT_ID || !CAMUNDA_CLIENT_SECRET) {
+    console.log('No Camunda OAuth2 credentials provided, using demo data');
+    return null;
+  }
+
+  try {
+    console.log('Refreshing Camunda Tasklist access token...');
+    const response = await fetch(OAUTH2_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        grant_type: 'client_credentials',
+        audience: 'tasklist.camunda.io',
+        client_id: CAMUNDA_CLIENT_ID,
+        client_secret: CAMUNDA_CLIENT_SECRET,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`OAuth2 failed: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    tasklistAccessToken = data.access_token;
+    tasklistTokenExpiresAt = Date.now() + (data.expires_in * 1000);
+    
+    console.log(`Camunda Tasklist access token refreshed, expires in ${data.expires_in} seconds`);
+    return tasklistAccessToken;
+  } catch (error) {
+    console.error('Failed to refresh Camunda Tasklist access token:', error);
+    tasklistAccessToken = null;
+    return null;
+  }
+}
+
 async function getOperateAccessToken(): Promise<string | null> {
   // Return cached token if still valid (with 30 second buffer)
   if (operateAccessToken && Date.now() < (operateTokenExpiresAt - 30000)) {
@@ -144,6 +189,16 @@ async function getRestApiAccessToken(): Promise<string | null> {
   return await refreshRestApiAccessToken();
 }
 
+async function getTasklistAccessToken(): Promise<string | null> {
+  // Return cached token if still valid (with 30 second buffer)
+  if (tasklistAccessToken && Date.now() < (tasklistTokenExpiresAt - 30000)) {
+    return tasklistAccessToken;
+  }
+
+  // Refresh token if we have credentials
+  return await refreshTasklistAccessToken();
+}
+
 function startTokenRefreshInterval(): void {
   if (!CAMUNDA_CLIENT_ID || !CAMUNDA_CLIENT_SECRET) {
     return;
@@ -154,14 +209,16 @@ function startTokenRefreshInterval(): void {
     clearInterval(tokenRefreshInterval);
   }
 
-  // Initial token fetch for both services
+  // Initial token fetch for all services
   refreshOperateAccessToken();
   refreshRestApiAccessToken();
+  refreshTasklistAccessToken();
 
   // Set up automatic refresh every 5 minutes (300 seconds)
   tokenRefreshInterval = setInterval(async () => {
     await refreshOperateAccessToken();
     await refreshRestApiAccessToken();
+    await refreshTasklistAccessToken();
   }, 300000); // 300 seconds = 5 minutes
 
   console.log('Started Camunda token refresh interval (every 5 minutes)');
@@ -229,6 +286,33 @@ async function fetchFromCamundaRestAPI(endpoint: string, options: RequestInit = 
     const errorBody = await response.text();
     console.error(`REST API error (${response.status}):`, errorBody);
     throw new Error(`Camunda REST API error (${response.status}): ${errorBody}`);
+  }
+
+  return response.json();
+}
+
+async function fetchFromCamundaTasklist(endpoint: string, options: RequestInit = {}): Promise<any> {
+  const accessToken = await getTasklistAccessToken();
+  if (!accessToken) {
+    throw new Error('No Tasklist access token available');
+  }
+
+  const url = `${CAMUNDA_TASKLIST_URL}${endpoint}`;
+  console.log(`Making Tasklist API request to: ${url}`);
+
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    console.error(`Tasklist API error (${response.status}):`, errorBody);
+    throw new Error(`Camunda Tasklist API error (${response.status}): ${errorBody}`);
   }
 
   return response.json();
@@ -578,47 +662,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get process variables for a process instance
-  app.get("/api/process-instances/:processInstanceKey/variables", async (req, res) => {
+  // Get real tasks from Tasklist API (for debugging)
+  app.get("/api/tasklist/tasks", async (req, res) => {
     try {
-      const { processInstanceKey } = req.params;
-      
-      const accessToken = await getOperateAccessToken();
+      const accessToken = await getTasklistAccessToken();
       if (!accessToken) {
-        return res.status(503).json({ message: 'Camunda Operate API not available' });
+        return res.status(503).json({ message: 'Camunda Tasklist API not available' });
       }
 
       try {
-        // Fetch variables from Camunda Operate API
-        const variablesResponse = await fetchFromCamunda(`/v1/variables/search`, {
+        // Fetch tasks from Camunda Tasklist API
+        const tasksResponse = await fetchFromCamundaTasklist('/v1/tasks/search', {
           method: 'POST',
           body: JSON.stringify({
-            filter: { 
-              processInstanceKey: processInstanceKey,
-              scopeKey: processInstanceKey
-            },
-            size: 100
+            state: "CREATED",
+            pageSize: 50
           })
+        });
+        
+        res.json(tasksResponse);
+      } catch (error) {
+        console.error('Failed to fetch Tasklist tasks:', error);
+        res.status(500).json({ 
+          message: 'Failed to fetch tasks from Camunda Tasklist',
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
+      }
+    } catch (error) {
+      console.error('Error in Tasklist tasks endpoint:', error);
+      res.status(500).json({ 
+        message: 'Internal server error',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // Get task variables using Tasklist API
+  app.get("/api/tasks/:taskId/variables", async (req, res) => {
+    try {
+      const { taskId } = req.params;
+      
+      const accessToken = await getTasklistAccessToken();
+      if (!accessToken) {
+        return res.status(503).json({ message: 'Camunda Tasklist API not available' });
+      }
+
+      try {
+        // Fetch variables from Camunda Tasklist API
+        const variablesResponse = await fetchFromCamundaTasklist(`/v1/tasks/${taskId}/variables/search`, {
+          method: 'POST',
+          body: JSON.stringify({})
         });
         
         // Convert variables array to object
         const variables: Record<string, any> = {};
-        if (variablesResponse.items && variablesResponse.items.length > 0) {
-          for (const variable of variablesResponse.items) {
-            variables[variable.name] = variable.value;
+        if (variablesResponse && Array.isArray(variablesResponse)) {
+          for (const variable of variablesResponse) {
+            if (variable.name) {
+              variables[variable.name] = variable.value;
+            }
           }
         }
         
         res.json({ variables });
       } catch (error) {
-        console.error('Failed to fetch process variables:', error);
+        console.error('Failed to fetch task variables:', error);
         res.status(500).json({ 
-          message: 'Failed to fetch process variables from Camunda',
+          message: 'Failed to fetch task variables from Camunda',
           error: error instanceof Error ? error.message : 'Unknown error'
         });
       }
     } catch (error) {
-      console.error('Error in process variables endpoint:', error);
+      console.error('Error in task variables endpoint:', error);
       res.status(500).json({ 
         message: 'Internal server error',
         error: error instanceof Error ? error.message : 'Unknown error'
