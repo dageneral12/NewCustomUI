@@ -1030,8 +1030,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Check if task has a form ID
         if (taskResponse.formKey) {
-          // Fetch form using the correct Tasklist API endpoint
-          const formResponse = await fetchFromCamundaTasklist(`/v1/forms/${taskResponse.formKey}`, {
+          // Fetch form using the correct Tasklist API endpoint with required processDefinitionKey
+          const formResponse = await fetchFromCamundaTasklist(`/v1/forms/${taskResponse.formKey}?processDefinitionKey=${taskResponse.processDefinitionKey}`, {
             method: 'GET'
           });
           
