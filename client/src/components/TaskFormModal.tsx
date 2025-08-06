@@ -105,13 +105,38 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
     
     // If we have a Camunda form schema, use it
     if (formSchema) {
-      // Handle both real Camunda form schema and our generated default forms
-      const components = formSchema.components || formSchema.formFields || [];
+      // Handle real Camunda form schema (which has schema as JSON string) and our generated default forms
+      let components = [];
+      
+      if (formSchema.schema && typeof formSchema.schema === 'string') {
+        // Parse the nested JSON schema from Camunda
+        try {
+          const parsedSchema = JSON.parse(formSchema.schema);
+          components = parsedSchema.components || [];
+          console.log('Parsed Camunda form schema:', parsedSchema);
+        } catch (e) {
+          console.error('Failed to parse form schema:', e);
+          components = [];
+        }
+      } else {
+        // Use direct components for our generated forms
+        components = formSchema.components || formSchema.formFields || [];
+      }
       
       components.forEach((component: any) => {
+        // Skip non-input components like text headers
+        if (component.type === 'text' && !component.key) {
+          return;
+        }
+        
+        // Only process components that have a key (actual form fields)
+        if (!component.key) {
+          return;
+        }
+        
         const field: any = {
-          key: component.key || component.id || component.name,
-          label: component.label || component.title || component.key || component.id,
+          key: component.key,
+          label: component.label || component.key,
           type: component.type || 'text',
           required: component.validate?.required || component.required || false
         };
@@ -161,6 +186,14 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
           case 'boolean':
             field.type = 'select';
             field.options = ['true', 'false'];
+            break;
+          case 'datetime':
+            if (component.subtype === 'date') {
+              field.type = 'date';
+              field.label = component.dateLabel || field.label;
+            } else {
+              field.type = 'datetime-local';
+            }
             break;
           default:
             field.type = 'text';
@@ -336,6 +369,16 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
                       required={field.required}
                       placeholder={`Enter ${field.label.toLowerCase()}`}
                       rows={3}
+                    />
+                  )}
+                  
+                  {(field.type === 'date' || field.type === 'datetime-local') && (
+                    <Input
+                      id={field.key}
+                      type={field.type}
+                      value={formData[field.key] || ''}
+                      onChange={(e) => handleInputChange(field.key, e.target.value)}
+                      required={field.required}
                     />
                   )}
                   
