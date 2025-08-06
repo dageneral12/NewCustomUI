@@ -1021,38 +1021,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       try {
-        // Fetch form from Camunda Tasklist API
-        const formResponse = await fetchFromCamundaTasklist(`/v1/tasks/${taskId}/form`, {
+        // First get task details to find the form ID
+        const taskResponse = await fetchFromCamundaTasklist(`/v1/tasks/${taskId}`, {
           method: 'GET'
         });
         
-        console.log(`Form schema for task ${taskId}:`, JSON.stringify(formResponse, null, 2));
-        res.json(formResponse);
+        console.log(`Task details for ${taskId}:`, JSON.stringify(taskResponse, null, 2));
+        
+        // Check if task has a form ID
+        if (taskResponse.formKey) {
+          // Fetch form using the correct Tasklist API endpoint
+          const formResponse = await fetchFromCamundaTasklist(`/v1/forms/${taskResponse.formKey}`, {
+            method: 'GET'
+          });
+          
+          console.log(`Form schema for task ${taskId} (formKey: ${taskResponse.formKey}):`, JSON.stringify(formResponse, null, 2));
+          res.json(formResponse);
+        } else {
+          // No form attached to task, generate a default form
+          console.log(`No form attached to task ${taskId}, generating default form`);
+          const defaultForm = generateDefaultFormForTask(taskResponse);
+          console.log(`Generated default form for task ${taskId}:`, JSON.stringify(defaultForm, null, 2));
+          res.json(defaultForm);
+        }
       } catch (error) {
         console.error('Failed to fetch task form:', error);
         
-        // If form doesn't exist (404), try to provide a default form based on task info
-        if (error instanceof Error && error.message.includes('404')) {
-          // Fetch task details to understand what kind of form might be needed
-          try {
-            const taskResponse = await fetchFromCamundaTasklist(`/v1/tasks/${taskId}`, {
-              method: 'GET'
-            });
-            
-            // Generate a form based on task name or process
-            const defaultForm = generateDefaultFormForTask(taskResponse);
-            console.log(`Generated default form for task ${taskId}:`, JSON.stringify(defaultForm, null, 2));
-            res.json(defaultForm);
-            return;
-          } catch (taskError) {
-            console.error('Failed to fetch task details:', taskError);
-          }
+        // Try to fetch task details for fallback form generation
+        try {
+          const taskResponse = await fetchFromCamundaTasklist(`/v1/tasks/${taskId}`, {
+            method: 'GET'
+          });
+          
+          const defaultForm = generateDefaultFormForTask(taskResponse);
+          console.log(`Generated fallback form for task ${taskId}:`, JSON.stringify(defaultForm, null, 2));
+          res.json(defaultForm);
+        } catch (taskError) {
+          console.error('Failed to fetch task details for fallback:', taskError);
+          res.status(500).json({ 
+            message: 'Failed to fetch task form from Camunda',
+            error: error instanceof Error ? error.message : 'Unknown error'
+          });
         }
-        
-        res.status(500).json({ 
-          message: 'Failed to fetch task form from Camunda',
-          error: error instanceof Error ? error.message : 'Unknown error'
-        });
       }
     } catch (error) {
       console.error('Error in task form endpoint:', error);

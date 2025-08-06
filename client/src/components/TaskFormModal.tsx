@@ -104,33 +104,63 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
     const fields = [];
     
     // If we have a Camunda form schema, use it
-    if (formSchema && formSchema.components) {
-      formSchema.components.forEach((component: any) => {
+    if (formSchema) {
+      // Handle both real Camunda form schema and our generated default forms
+      const components = formSchema.components || formSchema.formFields || [];
+      
+      components.forEach((component: any) => {
         const field: any = {
-          key: component.key || component.id,
-          label: component.label || component.key,
-          type: component.type,
-          required: component.validate?.required || false
+          key: component.key || component.id || component.name,
+          label: component.label || component.title || component.key || component.id,
+          type: component.type || 'text',
+          required: component.validate?.required || component.required || false
         };
         
-        // Handle different component types
+        // Handle different component types and their options
         switch (component.type) {
           case 'select':
+          case 'dropdown':
           case 'radio':
-            field.options = component.values?.map((v: any) => v.value || v.label || v) || [];
+            // Handle multiple formats for options
+            if (component.values) {
+              field.options = component.values.map((v: any) => {
+                if (typeof v === 'string') return v;
+                return v.value || v.label || v.id || v;
+              });
+            } else if (component.options) {
+              field.options = component.options.map((o: any) => {
+                if (typeof o === 'string') return o;
+                return o.value || o.label || o.id || o;
+              });
+            } else if (component.data?.values) {
+              field.options = component.data.values.map((v: any) => {
+                if (typeof v === 'string') return v;
+                return v.value || v.label || v.id || v;
+              });
+            } else {
+              field.options = [];
+            }
+            field.type = 'select';
             break;
           case 'checkbox':
             field.type = 'checkbox';
             break;
           case 'textfield':
           case 'text':
+          case 'string':
             field.type = 'text';
             break;
           case 'number':
+          case 'integer':
             field.type = 'number';
             break;
           case 'textarea':
+          case 'textArea':
             field.type = 'textarea';
+            break;
+          case 'boolean':
+            field.type = 'select';
+            field.options = ['true', 'false'];
             break;
           default:
             field.type = 'text';
@@ -139,7 +169,10 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
         fields.push(field);
       });
       
-      return fields;
+      // If we got fields from the schema, return them
+      if (fields.length > 0) {
+        return fields;
+      }
     }
     
     // Fallback: Generate fields based on existing process variables
