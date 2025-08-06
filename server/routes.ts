@@ -450,6 +450,87 @@ async function syncProcessInstancesFromCamunda(): Promise<void> {
   }
 }
 
+function generateDefaultFormForTask(task: any): any {
+  const formComponents = [];
+  
+  // Generate form based on task name or process context
+  if (task.name?.toLowerCase().includes('prufund') || task.processName?.toLowerCase().includes('prufund')) {
+    // PrufundMonthlyReturns specific form
+    formComponents.push({
+      key: 'startPrufund',
+      label: 'Start Prufund Option',
+      type: 'select',
+      values: [
+        { value: 'option1', label: 'Option 1' },
+        { value: 'option2', label: 'Option 2' },
+        { value: 'option3', label: 'Option 3' }
+      ],
+      validate: { required: true }
+    });
+    
+    formComponents.push({
+      key: 'monthlyAmount',
+      label: 'Monthly Amount',
+      type: 'number',
+      validate: { required: true }
+    });
+  } else if (task.name?.toLowerCase().includes('approval') || task.name?.toLowerCase().includes('decision')) {
+    // Approval/Decision forms
+    formComponents.push({
+      key: 'decision',
+      label: 'Decision',
+      type: 'select',
+      values: [
+        { value: 'approve', label: 'Approve' },
+        { value: 'reject', label: 'Reject' },
+        { value: 'review', label: 'Request Review' }
+      ],
+      validate: { required: true }
+    });
+  } else if (task.name?.toLowerCase().includes('review') || task.name?.toLowerCase().includes('check')) {
+    // Review forms
+    formComponents.push({
+      key: 'reviewStatus',
+      label: 'Review Status',
+      type: 'select',
+      values: [
+        { value: 'completed', label: 'Completed' },
+        { value: 'needs-attention', label: 'Needs Attention' },
+        { value: 'escalate', label: 'Escalate' }
+      ],
+      validate: { required: true }
+    });
+  } else {
+    // Generic form
+    formComponents.push({
+      key: 'status',
+      label: 'Status',
+      type: 'select',
+      values: [
+        { value: 'completed', label: 'Completed' },
+        { value: 'pending', label: 'Pending' },
+        { value: 'rejected', label: 'Rejected' }
+      ],
+      validate: { required: true }
+    });
+  }
+  
+  // Always add comments field
+  formComponents.push({
+    key: 'comments',
+    label: 'Comments',
+    type: 'textarea',
+    validate: { required: false }
+  });
+  
+  return {
+    components: formComponents,
+    type: 'default',
+    id: `default-form-${task.id}`,
+    title: `Form for ${task.name || 'Task'}`
+  };
+}
+
 async function syncAllTasksFromTasklist(): Promise<void> {
   try {
     const tasklistAccessToken = await getTasklistAccessToken();
@@ -922,6 +1003,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     } catch (error) {
       console.error('Error in task variables endpoint:', error);
+      res.status(500).json({ 
+        message: 'Internal server error',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // Get task form schema using Tasklist API
+  app.get("/api/tasks/:taskId/form", async (req, res) => {
+    try {
+      const { taskId } = req.params;
+      
+      const accessToken = await getTasklistAccessToken();
+      if (!accessToken) {
+        return res.status(503).json({ message: 'Camunda Tasklist API not available' });
+      }
+
+      try {
+        // Fetch form from Camunda Tasklist API
+        const formResponse = await fetchFromCamundaTasklist(`/v1/tasks/${taskId}/form`, {
+          method: 'GET'
+        });
+        
+        console.log(`Form schema for task ${taskId}:`, JSON.stringify(formResponse, null, 2));
+        res.json(formResponse);
+      } catch (error) {
+        console.error('Failed to fetch task form:', error);
+        
+        // If form doesn't exist (404), try to provide a default form based on task info
+        if (error instanceof Error && error.message.includes('404')) {
+          // Fetch task details to understand what kind of form might be needed
+          try {
+            const taskResponse = await fetchFromCamundaTasklist(`/v1/tasks/${taskId}`, {
+              method: 'GET'
+            });
+            
+            // Generate a form based on task name or process
+            const defaultForm = generateDefaultFormForTask(taskResponse);
+            console.log(`Generated default form for task ${taskId}:`, JSON.stringify(defaultForm, null, 2));
+            res.json(defaultForm);
+            return;
+          } catch (taskError) {
+            console.error('Failed to fetch task details:', taskError);
+          }
+        }
+        
+        res.status(500).json({ 
+          message: 'Failed to fetch task form from Camunda',
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
+      }
+    } catch (error) {
+      console.error('Error in task form endpoint:', error);
       res.status(500).json({ 
         message: 'Internal server error',
         error: error instanceof Error ? error.message : 'Unknown error'

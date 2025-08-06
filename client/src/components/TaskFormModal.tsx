@@ -41,11 +41,18 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
     enabled: !!task && isOpen,
   });
 
+  // Fetch task form schema using Tasklist API
+  const { data: formSchemaData, isLoading: formLoading } = useQuery({
+    queryKey: ['/api/tasks', task?.id, 'form'],
+    enabled: !!task && isOpen,
+  });
+
   interface ProcessVariablesResponse {
     variables: Record<string, any>;
   }
 
   const processVariables = (variablesData as ProcessVariablesResponse)?.variables || {};
+  const formSchema = formSchemaData || null;
 
   // Initialize form data with process variables when they load
   useEffect(() => {
@@ -92,19 +99,51 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
 
   const isOverdue = task.due && new Date(task.due) < new Date();
 
-  // Generate form fields based on process variables and task context
+  // Generate form fields based on Camunda form schema or process variables
   const getFormFields = () => {
     const fields = [];
     
-    // Add common fields that appear in most processes
-    if (!('customerName' in processVariables)) {
-      fields.push({ key: 'customerName', label: 'Customer Name', type: 'text', required: false });
+    // If we have a Camunda form schema, use it
+    if (formSchema && formSchema.components) {
+      formSchema.components.forEach((component: any) => {
+        const field: any = {
+          key: component.key || component.id,
+          label: component.label || component.key,
+          type: component.type,
+          required: component.validate?.required || false
+        };
+        
+        // Handle different component types
+        switch (component.type) {
+          case 'select':
+          case 'radio':
+            field.options = component.values?.map((v: any) => v.value || v.label || v) || [];
+            break;
+          case 'checkbox':
+            field.type = 'checkbox';
+            break;
+          case 'textfield':
+          case 'text':
+            field.type = 'text';
+            break;
+          case 'number':
+            field.type = 'number';
+            break;
+          case 'textarea':
+            field.type = 'textarea';
+            break;
+          default:
+            field.type = 'text';
+        }
+        
+        fields.push(field);
+      });
+      
+      return fields;
     }
     
-    // Generate fields based on existing process variables
+    // Fallback: Generate fields based on existing process variables
     Object.keys(processVariables).forEach(varName => {
-      if (varName === 'customerName') return; // Already handled above
-      
       const value = processVariables[varName];
       let fieldType = 'text';
       
@@ -124,22 +163,9 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
       });
     });
     
-    // Add task-specific fields based on task type
-    if (task.formKey?.includes('credit') || task.name?.toLowerCase().includes('credit')) {
-      fields.push(
-        { key: 'creditScore', label: 'Credit Score', type: 'number', required: false },
-        { key: 'decision', label: 'Decision', type: 'select', options: ['approve', 'reject', 'review'], required: true }
-      );
-    } else if (task.formKey?.includes('document') || task.name?.toLowerCase().includes('document')) {
-      fields.push(
-        { key: 'documentType', label: 'Document Type', type: 'select', options: ['id', 'address', 'income'], required: false },
-        { key: 'verified', label: 'Verification Status', type: 'select', options: ['verified', 'rejected', 'pending'], required: true }
-      );
-    } else if (task.formKey?.includes('risk') || task.name?.toLowerCase().includes('risk')) {
-      fields.push(
-        { key: 'riskScore', label: 'Risk Score (1-10)', type: 'number', required: false },
-        { key: 'riskCategory', label: 'Risk Category', type: 'select', options: ['low', 'medium', 'high'], required: true }
-      );
+    // Add common field if no variables exist
+    if (fields.length === 0) {
+      fields.push({ key: 'customerName', label: 'Customer Name', type: 'text', required: false });
     }
     
     // Always add a general status/decision field if not already present
