@@ -288,7 +288,18 @@ async function fetchFromCamundaRestAPI(endpoint: string, options: RequestInit = 
     throw new Error(`Camunda REST API error (${response.status}): ${errorBody}`);
   }
 
-  return response.json();
+  // Check if response has content before trying to parse JSON
+  const contentType = response.headers.get('content-type');
+  if (contentType && contentType.includes('application/json')) {
+    return response.json();
+  }
+  
+  // For 204 No Content responses, return null
+  if (response.status === 204) {
+    return null;
+  }
+  
+  return response.text();
 }
 
 async function fetchFromCamundaTasklist(endpoint: string, options: RequestInit = {}): Promise<any> {
@@ -810,15 +821,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { taskId } = req.params;
       const validatedData = taskCompletionSchema.parse(req.body);
 
-      // First, try to complete the task in Camunda using Tasklist API
-      const tasklistToken = await getTasklistAccessToken();
-      if (tasklistToken) {
+      // First, try to complete the task in Camunda using Zeebe REST API
+      const restToken = await getRestApiAccessToken();
+      if (restToken) {
         try {
-          await fetchFromCamundaTasklist(`/v1/tasks/${taskId}/complete`, {
+          // Convert variables from {value, type} format to simple key-value pairs for Zeebe API
+          const simpleVariables: Record<string, any> = {};
+          if (validatedData.variables) {
+            Object.entries(validatedData.variables).forEach(([key, varObj]) => {
+              simpleVariables[key] = varObj.value;
+            });
+          }
+
+          await fetchFromCamundaRestAPI(`/v1/user-tasks/${taskId}/completion`, {
             method: 'POST',
-            body: JSON.stringify(validatedData)
+            body: JSON.stringify({
+              variables: simpleVariables,
+              action: "complete"
+            })
           });
-          console.log(`Successfully completed task ${taskId} in Camunda`);
+          console.log(`Successfully completed task ${taskId} in Camunda via Zeebe REST API`);
         } catch (camundaError) {
           console.error('Failed to complete task in Camunda:', camundaError);
           // Continue with local update even if Camunda fails
