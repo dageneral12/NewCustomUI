@@ -1,0 +1,68 @@
+"{\"worker_name\":\"StaticValuesWorker\",\"processed_at\":\"2025-08-08T20:08:01.593178\",\"job_key\":\"6755399450337407\"}"
+asset_class:
+"\"Equity\""
+calculation_metadata:
+"{\"worker_name\":\"FundReturnsCalculator\",\"calculation_timestamp\":\"2025-08-08T20:07:50.661868\",\"job_key\":\"6755399450337191\"}"
+client_returns:
+"{\"calculation_date\":\"2025-08-08T20:07:50.660094\",\"data_points\":{\"performance_records\":1,\"nav_records\":1,\"price_records\":1}}"
+currency:
+"\"GBP\""
+daily_prices:
+"{\"reportingDate\":\"2025-07-31\",\"valuation\":{\"totalMarketValue\":1.25430000075E9,\"numberOfUnits\":1.2154321789E7,\"rebasedPrice\":103.12,\"unsmoothedPrice\":105.85},\"fundId\":\"OBMG\",\"fees\":{\"amc\":0.0095,\"otherCharges\":0.0012},\"notes\":\"Market volatility observed in equities; return smoothing may apply if deviation exceeds tolerance.\",\"fundName\":\"OBMG\",\"sourceSystem\":\"HSBC-MSS\",\"withheldTax\":{\"grossReturnBeforeTax\":0.0084,\"taxDeducted\":0.0011,\"netReturn\":0.0073},\"version\":\"1.0\",\"currency\":\"GBP\",\"assetAllocation\":[{\"actualReturn\":0.0123,\"weight\":0.45,\"taxRate\":0.15,\"assetClass\":\"Equities\",\"benchmarkReturn\":0.01},{\"actualReturn\":0.0055,\"weight\":0.35,\"taxRate\":0.1,\"assetClass\":\"Fixed Income\",\"benchmarkReturn\":0.004},{\"actualReturn\":-0.002,\"weight\":0.1,\"taxRate\":0,\"assetClass\":\"Property\",\"benchmarkReturn\":-0.001},{\"actualReturn\":0.001,\"weight\":0.1,\"taxRate\":0,\"assetClass\":\"Cash\",\"benchmarkReturn\":0.001}]}"
+dataQualityScore:
+"\"6\""
+datetime_q6cp1:
+"\"2025-08-08\""
+extracted_at:
+"\"2025-08-08T20:06:51.026102\""
+extraction_status:
+"\"success\""
+fundSize:
+"900"
+fundType:
+"\"Growth\""
+fund_code:
+"\"OBMG\""
+fund_name:
+"\"PruFund Growth\""
+general_ledger:
+"{\"tax_code\":\"TX20\"}"
+hypothecated_returns:
+"{\"hypothecated_value\":0.0,\"calculation_date\":\"2025-08-08T20:07:50.661249\",\"data_points\":{\"gl_records\":1,\"allocation_records\":1,\"nav_records\":1}}"
+marketVolatility:
+"\"High\""
+market_value:
+"1500000"
+monthly_return:
+"2.35"
+obmg_fund_data:
+"{\"report_date\":\"2025-03-31T00:00:00\",\"fund_code\":\"OBMG\",\"fund_name\":\"PruFund Growth\",\"asset_class\":\"Equity\",\"security_id\":\"GB00123456\",\"security_name\":\"UK Equity Fund\",\"market_value\":1500000,\"monthly_return\":2.35,\"ytd_return\":5.67,\"currency\":\"GBP\"}"
+openAiSortResponse:
+"{\"model\":\"gpt-3.5-turbo-0125\",\"choices\":[{\"content_filter_results\":{\"violence\":{\"filtered\":false,\"severity\":\"safe\"},\"protected_material_code\":{\"detected\":false,\"filtered\":false},\"sexual\":{\"filtered\":false,\"severity\":\"safe\"},\"hate\":{\"filtered\":false,\"severity\":\"safe\"},\"protected_material_text\":{\"detected\":false,\"filtered\":false},\"self_harm\":{\"filtered\":false,\"severity\":\"safe\"}},\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"6\",\"role\":\"assistant\"}}],\"usage\":{\"completion_tokens\":1,\"prompt_tokens\":83,\"total_tokens\":84},\"prompt_filter_results\":[{\"prompt_index\":0,\"content_filter_results\":{\"jailbreak\":{\"detected\":false,\"filtered\":false},\"violence\":{\"filtered\":false,\"severity\":\"safe\"},\"sexual\":{\"filtered\":false,\"severity\":\"safe\"},\"hate\":{\"filtered\":false,\"severity\":\"safe\"},\"self_harm\":{\"filtered\":false,\"severity\":\"safe\"}}}],\"object\":\"chat.completion\",\"id\":\"chatcmpl-C2MiSsCqK0XlVAjt6OckKxirZkf1M\",\"system_fingerprint\":\"fp_0165350fbb\",\"created\":1754680012}"
+performance_data:
+"{\"action\":\"Get row by index\",\"status\":\"OK\",\"response\":[\"31/03/2025\",\"OBPC\",\"PruFund Cautious\",\"Equity\",\"GB00345678\",\"Global Equity\",\"800000\",\"1.95\",\"4.2\",\"GBP\"]}"
+post_hypo_returns:
+"{\"post_hypo_return\":0.0,\"hypo_adjustment\":0.0,\"hypo_weight\":0.0,\"post_hypo_sharpe\":0,\"attribution\":{\"client_contribution\":0.0,\"hypo_contribution\":-0.0,\"net_contribution\":0.0},\"calculation_date\":\"2025-08-08T20:07:50.661719\",\"inputs_summary\":{\"client_return\":0.0,\"hypo_return\":0.0,\"hypo_value\":0.0,\"total_assets\":1.0}}"
+previousBreaches:
+"1"
+report_date:
+"\"2025-03-31T00:00:00\""
+responseAi:
+"\"6\""
+security_id:
+"\"GB00123456\""
+security_name:
+"\"UK Equity Fund\""
+select_fund:
+"\"OBMG\""
+variance:
+"74"
+ytd_return:
+"5.67"
+Reporting Period
+Enter reporting period
+AI Analysis Summary
+Enter ai analysis summary
+Variance Drivers Identified
+Enter variance drivers identified
+Reviewer Comments

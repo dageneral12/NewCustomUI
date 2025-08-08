@@ -101,17 +101,17 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
 
   // Generate form fields based on Camunda form schema or process variables
   const getFormFields = () => {
-    const fields = [];
+    const fields: any[] = [];
     
     // If we have a Camunda form schema, use it
     if (formSchema) {
       // Handle real Camunda form schema (which has schema as JSON string) and our generated default forms
-      let components = [];
+      let components: any[] = [];
       
-      if (formSchema.schema && typeof formSchema.schema === 'string') {
+      if ((formSchema as any)?.schema && typeof (formSchema as any).schema === 'string') {
         // Parse the nested JSON schema from Camunda
         try {
-          const parsedSchema = JSON.parse(formSchema.schema);
+          const parsedSchema = JSON.parse((formSchema as any).schema);
           components = parsedSchema.components || [];
           console.log('Parsed Camunda form schema:', parsedSchema);
         } catch (e) {
@@ -120,7 +120,7 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
         }
       } else {
         // Use direct components for our generated forms
-        components = formSchema.components || formSchema.formFields || [];
+        components = (formSchema as any)?.components || (formSchema as any)?.formFields || [];
       }
       
       components.forEach((component: any) => {
@@ -308,21 +308,6 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
 
           <Separator />
 
-          {/* Process Variables Display */}
-          {Object.keys(processVariables).length > 0 && (
-            <div className="space-y-2">
-              <h4 className="text-sm font-medium text-muted-foreground">Current Process Variables:</h4>
-              <div className="grid grid-cols-2 gap-2 p-3 bg-muted/30 rounded-md border text-xs">
-                {Object.entries(processVariables).map(([key, value]) => (
-                  <div key={key} className="flex flex-col">
-                    <span className="font-medium text-muted-foreground">{key}:</span>
-                    <span className="font-mono">{JSON.stringify(value)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* Task Form */}
           {variablesLoading ? (
             <div className="flex items-center justify-center py-8">
@@ -392,7 +377,7 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
                         <SelectValue placeholder={`Select ${field.label.toLowerCase()}`} />
                       </SelectTrigger>
                       <SelectContent>
-                        {field.options.map((option) => (
+                        {field.options.map((option: string) => (
                           <SelectItem key={option} value={option}>
                             {option.charAt(0).toUpperCase() + option.slice(1)}
                           </SelectItem>
