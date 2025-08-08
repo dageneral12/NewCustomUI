@@ -7,6 +7,7 @@ export interface IStorage {
   getProcessInstances(filter?: any): Promise<ProcessInstance[]>;
   createProcessInstance(processInstance: InsertProcessInstance): Promise<ProcessInstance>;
   updateProcessInstance(key: string, updates: Partial<ProcessInstance>): Promise<ProcessInstance>;
+  deleteProcessInstance(key: string): Promise<boolean>;
   
   // Task operations
   getTask(id: string): Promise<Task | undefined>;
@@ -263,6 +264,16 @@ export class MemStorage implements IStorage {
     };
     this.processInstances.set(existing.id, updated);
     return updated;
+  }
+
+  async deleteProcessInstance(key: string): Promise<boolean> {
+    const existing = await this.getProcessInstance(key);
+    if (!existing) {
+      return false;
+    }
+    
+    this.processInstances.delete(existing.id);
+    return true;
   }
 
   async getTask(id: string): Promise<Task | undefined> {

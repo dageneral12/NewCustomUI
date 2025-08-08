@@ -372,6 +372,22 @@ async function syncProcessInstancesFromCamunda(): Promise<void> {
     });
 
     const camundaInstances: CamundaProcessInstance[] = camundaResponse.items || [];
+    
+    // Get current active process instance keys from Camunda
+    const activeInstanceKeys = new Set(camundaInstances.map(instance => instance.key.toString()));
+    
+    // Remove process instances that are no longer active in Camunda
+    const allLocalInstances = await storage.getProcessInstances();
+    for (const localInstance of allLocalInstances) {
+      if (!activeInstanceKeys.has(localInstance.key)) {
+        // Also delete all tasks for this process instance
+        const instanceTasks = await storage.getTasksForProcessInstance(localInstance.key);
+        for (const task of instanceTasks) {
+          await storage.deleteTask(task.id);
+        }
+        await storage.deleteProcessInstance(localInstance.key);
+      }
+    }
 
     // Fetch process definitions to get proper process names
     const processDefinitionsResponse = await fetchFromCamunda('/v1/process-definitions/search', {
@@ -562,15 +578,19 @@ async function syncAllTasksFromTasklist(): Promise<void> {
     const tasklistTasks = Array.isArray(tasksResponse) ? tasksResponse : [];
     console.log(`Syncing ${tasklistTasks.length} tasks from Tasklist API`);
     
-    // Clear all existing synthetic tasks
+    // Get current task IDs from Camunda
+    const activeTaskIds = new Set(tasklistTasks.map(t => t.id));
+    
+    // Remove all tasks that are no longer active in Camunda (including synthetic ones)
     const allTasks = await storage.getTasks();
     for (const existingTask of allTasks) {
-      if (existingTask.id.startsWith('task-')) {
+      // Remove synthetic tasks or real tasks no longer active in Camunda
+      if (existingTask.id.startsWith('task-') || !activeTaskIds.has(existingTask.id)) {
         await storage.deleteTask(existingTask.id);
       }
     }
     
-    // Sync each real task
+    // Sync each active task from Camunda
     for (const tasklistTask of tasklistTasks) {
       const taskData = {
         id: tasklistTask.id,
@@ -594,7 +614,7 @@ async function syncAllTasksFromTasklist(): Promise<void> {
         suspended: false,
         formKey: tasklistTask.formKey,
         tenantId: tasklistTask.tenantId,
-        state: tasklistTask.taskState === 'CREATED' ? 'CREATED' : 'COMPLETED',
+        state: 'CREATED', // Only active tasks are synced now
         variables: null
       };
 
