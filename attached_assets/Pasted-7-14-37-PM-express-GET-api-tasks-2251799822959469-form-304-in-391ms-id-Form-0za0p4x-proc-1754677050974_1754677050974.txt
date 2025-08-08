@@ -1,0 +1,98 @@
+7:14:37 PM [express] GET /api/tasks/2251799822959469/form 304 in 391ms :: {"id":"Form_0za0p4x","proc…
+Refreshing Camunda Operate access token...
+Camunda Operate access token refreshed, expires in 86400 seconds
+Refreshing Camunda REST API access token...
+Camunda REST API access token refreshed, expires in 86400 seconds
+Refreshing Camunda Tasklist access token...
+Camunda Tasklist access token refreshed, expires in 86400 seconds
+Error completing task: ZodError: [
+  {
+    "code": "invalid_type",
+    "expected": "object",
+    "received": "string",
+    "path": [
+      "variables",
+      "select_fund"
+    ],
+    "message": "Expected object, received string"
+  },
+  {
+    "code": "invalid_type",
+    "expected": "object",
+    "received": "string",
+    "path": [
+      "variables",
+      "datetime_q6cp1"
+    ],
+    "message": "Expected object, received string"
+  }
+]
+    at get error [as error] (file:///Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/zod/lib/index.mjs:587:31)
+    at ZodObject.parse (file:///Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/zod/lib/index.mjs:663:22)
+    at <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/server/routes.ts:811:50)
+    at Layer.handle [as handle_request] (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/layer.js:95:5)
+    at next (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/route.js:149:13)
+    at Route.dispatch (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/route.js:119:3)
+    at Layer.handle [as handle_request] (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/layer.js:95:5)
+    at /Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/index.js:284:15
+    at param (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/index.js:365:14)
+    at param (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/index.js:376:14)
+    at Function.process_params (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/index.js:421:3)
+    at next (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/index.js:280:10)
+    at <anonymous> (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/server/index.ts:40:3)
+    at Layer.handle [as handle_request] (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/layer.js:95:5)
+    at trim_prefix (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/index.js:328:13)
+    at /Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/index.js:286:9
+    at Function.process_params (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/index.js:346:12)
+    at next (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/index.js:280:10)
+    at urlencodedParser (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/body-parser/lib/types/urlencoded.js:85:7)
+    at Layer.handle [as handle_request] (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/layer.js:95:5)
+    at trim_prefix (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/index.js:328:13)
+    at /Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/index.js:286:9
+    at Function.process_params (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/index.js:346:12)
+    at next (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/express/lib/router/index.js:280:10)
+    at /Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/body-parser/lib/read.js:137:5
+    at AsyncResource.runInAsyncScope (node:async_hooks:206:9)
+    at invokeCallback (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/raw-body/index.js:238:16)
+    at done (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/raw-body/index.js:227:7)
+    at IncomingMessage.onEnd (/Users/nikita.tihhomirov/Downloads/CamundaOperate-9/node_modules/raw-body/index.js:287:7)
+    at IncomingMessage.emit (node:events:524:28)
+    at endReadableNT (node:internal/streams/readable:1698:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:82:21) {
+  issues: [
+    {
+      code: 'invalid_type',
+      expected: 'object',
+      received: 'string',
+      path: [Array],
+      message: 'Expected object, received string'
+    },
+    {
+      code: 'invalid_type',
+      expected: 'object',
+      received: 'string',
+      path: [Array],
+      message: 'Expected object, received string'
+    }
+  ],
+  addIssue: [Function (anonymous)],
+  addIssues: [Function (anonymous)],
+  errors: [
+    {
+      code: 'invalid_type',
+      expected: 'object',
+      received: 'string',
+      path: [Array],
+      message: 'Expected object, received string'
+    },
+    {
+      code: 'invalid_type',
+      expected: 'object',
+      received: 'string',
+      path: [Array],
+      message: 'Expected object, received string'
+    }
+  ]
+}
+7:14:42 PM [express] POST /api/tasks/2251799822959469/complete 400 in 4ms :: {"message":"Invalid req…
+

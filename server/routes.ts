@@ -810,14 +810,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { taskId } = req.params;
       const validatedData = taskCompletionSchema.parse(req.body);
 
-      // First, try to complete the task in Camunda
-      const accessToken = await getOperateAccessToken();
-      if (accessToken) {
+      // First, try to complete the task in Camunda using Tasklist API
+      const tasklistToken = await getTasklistAccessToken();
+      if (tasklistToken) {
         try {
-          await fetchFromCamunda(`/v1/tasks/${taskId}/complete`, {
+          await fetchFromCamundaTasklist(`/v1/tasks/${taskId}/complete`, {
             method: 'POST',
             body: JSON.stringify(validatedData)
           });
+          console.log(`Successfully completed task ${taskId} in Camunda`);
         } catch (camundaError) {
           console.error('Failed to complete task in Camunda:', camundaError);
           // Continue with local update even if Camunda fails

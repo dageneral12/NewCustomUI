@@ -104,13 +104,25 @@ export default function Dashboard() {
 
   const handleTaskComplete = async (taskId: string, variables: Record<string, any>) => {
     try {
+      // Transform variables to Camunda's expected format
+      const formattedVariables: Record<string, {value: any, type?: string}> = {};
+      
+      Object.entries(variables).forEach(([key, value]) => {
+        formattedVariables[key] = {
+          value: value,
+          type: typeof value === 'string' ? 'String' : 
+                typeof value === 'number' ? 'Integer' :
+                typeof value === 'boolean' ? 'Boolean' : 'String'
+        };
+      });
+
       const response = await fetch(`/api/tasks/${taskId}/complete`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          variables,
+          variables: formattedVariables,
           withVariablesInReturn: true,
         }),
       });
