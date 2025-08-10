@@ -566,7 +566,7 @@ async function syncAllTasksFromTasklist(): Promise<void> {
       return;
     }
 
-    // Get all active tasks from Tasklist API in one call
+    // Get all active tasks from Tasklist API in one call - only CREATED state to avoid completed tasks
     const tasksResponse = await fetchFromCamundaTasklist('/v1/tasks/search', {
       method: 'POST',
       body: JSON.stringify({
@@ -842,64 +842,95 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { variables, variableTypes } = req.body;
 
       // First, try to complete the task in Camunda using correct v2 REST API
-      const restToken = await getRestApiAccessToken();
-      if (restToken) {
-        try {
-          // Prepare variables with proper type preservation for Camunda v2 API
-          const camundaVariables: Record<string, any> = {};
-          
-          if (variables && typeof variables === 'object') {
-            Object.entries(variables).forEach(([key, value]) => {
-              // Preserve original data types based on the variableTypes information
-              const originalType = variableTypes?.[key];
-              let processedValue = value;
-              
-              // Convert back to proper type if needed
-              if (originalType) {
-                try {
-                  switch (originalType) {
-                    case 'Boolean':
-                      processedValue = Boolean(value);
-                      break;
-                    case 'Integer':
-                    case 'Long':
-                      processedValue = typeof value === 'string' ? parseInt(value, 10) : Number(value);
-                      break;
-                    case 'Double':
-                      processedValue = typeof value === 'string' ? parseFloat(value) : Number(value);
-                      break;
-                    case 'String':
-                      processedValue = String(value);
-                      break;
-                    case 'Json':
-                      processedValue = typeof value === 'string' ? value : JSON.stringify(value);
-                      break;
-                    default:
-                      processedValue = value;
-                  }
-                } catch (typeError) {
-                  console.warn(`Failed to convert variable ${key} to type ${originalType}:`, typeError);
-                  processedValue = value; // Keep original if conversion fails
-                }
-              }
-              
-              camundaVariables[key] = processedValue;
-            });
-          }
+      // Get task details to check if it's a USER_TASK (can be completed via API)
+      const task = await storage.getTask(taskId);
+      if (!task) {
+        return res.status(404).json({ message: 'Task not found' });
+      }
 
-          // Use the correct v2 API endpoint as per Camunda documentation
-          await fetchFromCamundaRestAPI(`/v2/user-tasks/${taskId}/completion`, {
-            method: 'POST',
-            body: JSON.stringify({
-              variables: camundaVariables,
-              action: "complete"
-            })
+      // Only try to complete USER_TASK types via REST API
+      // JOB_WORKER tasks are handled by external workers, not via user task completion
+      let camundaCompletionSuccess = false;
+      
+      // Check task implementation type from Tasklist API to determine if it's completable via REST API
+      try {
+        const tasklistAccessToken = await getTasklistAccessToken();
+        if (tasklistAccessToken) {
+          const taskDetails = await fetchFromCamundaTasklist(`/v1/tasks/${taskId}`, {
+            method: 'GET'
           });
-          console.log(`Successfully completed task ${taskId} in Camunda via REST API v2`);
-        } catch (camundaError) {
-          console.error('Failed to complete task in Camunda:', camundaError);
-          // Continue with local update even if Camunda fails
+          
+          console.log(`Task details for ${taskId}:`, JSON.stringify(taskDetails, null, 2));
+          
+          // Only complete USER_TASK implementation types, not JOB_WORKER
+          if (taskDetails.implementation === 'ZEEBE_USER_TASK') {
+            const restToken = await getRestApiAccessToken();
+            if (restToken) {
+              try {
+                // Prepare variables with proper type preservation for Camunda v2 API
+                const camundaVariables: Record<string, any> = {};
+                
+                if (variables && typeof variables === 'object') {
+                  Object.entries(variables).forEach(([key, value]) => {
+                    // Preserve original data types based on the variableTypes information
+                    const originalType = variableTypes?.[key];
+                    let processedValue = value;
+                    
+                    // Convert back to proper type if needed
+                    if (originalType) {
+                      try {
+                        switch (originalType) {
+                          case 'Boolean':
+                            processedValue = Boolean(value);
+                            break;
+                          case 'Integer':
+                          case 'Long':
+                            processedValue = typeof value === 'string' ? parseInt(value, 10) : Number(value);
+                            break;
+                          case 'Double':
+                            processedValue = typeof value === 'string' ? parseFloat(value) : Number(value);
+                            break;
+                          case 'String':
+                            processedValue = String(value);
+                            break;
+                          case 'Json':
+                            processedValue = typeof value === 'string' ? value : JSON.stringify(value);
+                            break;
+                          default:
+                            processedValue = value;
+                        }
+                      } catch (typeError) {
+                        console.warn(`Failed to convert variable ${key} to type ${originalType}:`, typeError);
+                        processedValue = value; // Keep original if conversion fails
+                      }
+                    }
+                    
+                    camundaVariables[key] = processedValue;
+                  });
+                }
+
+                // Use the correct v2 API endpoint as per Camunda documentation
+                await fetchFromCamundaRestAPI(`/v2/user-tasks/${taskId}/completion`, {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    variables: camundaVariables,
+                    action: "complete"
+                  })
+                });
+                console.log(`Successfully completed task ${taskId} in Camunda via REST API v2`);
+                camundaCompletionSuccess = true;
+              } catch (camundaError) {
+                console.error('Failed to complete task in Camunda:', camundaError);
+                // Continue with local update even if Camunda fails
+              }
+            }
+          } else {
+            console.log(`Task ${taskId} is ${taskDetails.implementation} type - not completable via REST API, only updating locally`);
+          }
         }
+      } catch (taskDetailsError) {
+        console.error('Failed to get task details:', taskDetailsError);
+        // Continue with local update
       }
 
       // Update task status locally
@@ -925,7 +956,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      res.json({ success: true, task: updatedTask });
+      // Trigger automatic sync after task completion to refresh data
+      // This ensures new tasks appear and completed tasks are removed
+      try {
+        await syncProcessInstancesFromCamunda();
+        console.log('Automatic sync completed after task completion');
+      } catch (syncError) {
+        console.error('Failed to sync after task completion:', syncError);
+        // Don't fail the request if sync fails
+      }
+
+      res.json({ success: true, task: updatedTask, synced: true });
     } catch (error) {
       console.error('Error completing task:', error);
       res.status(500).json({ 

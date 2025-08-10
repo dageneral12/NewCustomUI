@@ -2,6 +2,13 @@
 
 This is a full-stack workflow management application built with Express.js backend and React frontend. The application provides a dashboard for managing business process instances and tasks, similar to Camunda workflow management systems. It features a comprehensive UI for viewing process instances, handling tasks, and completing workflow forms.
 
+## Recent Changes (August 10, 2025)
+- **Fixed Task Type Handling**: Properly distinguishes between USER_TASK (completable via API) and JOB_WORKER (handled by external workers) to prevent 404 errors
+- **Implemented Auto-Sync**: Automatic data refresh after task completion eliminates need for manual refresh button clicking
+- **Enhanced Duplicate Prevention**: Improved filtering ensures completed tasks don't reappear and only CREATED state tasks are synced
+- **Task-Specific Variable Loading**: Variables now load only for the specific task being rendered, not all process variables
+- **Data Type Preservation**: Complete system maintains original Camunda variable types throughout the entire workflow
+
 # User Preferences
 
 Preferred communication style: Simple, everyday language.

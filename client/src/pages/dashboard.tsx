@@ -121,13 +121,18 @@ export default function Dashboard() {
 
       setSelectedTask(null);
       
-      // Refresh data
+      // Force refresh data immediately - server auto-syncs after completion
+      // This ensures completed tasks are removed and new tasks appear
       await queryClient.invalidateQueries({ queryKey: ['/api/process-instances'] });
       await queryClient.invalidateQueries({ queryKey: ['/api/stats'] });
       
+      // Refetch immediately to show updated state
+      await queryClient.refetchQueries({ queryKey: ['/api/process-instances'] });
+      await queryClient.refetchQueries({ queryKey: ['/api/stats'] });
+      
       toast({
         title: "Success",
-        description: "Task completed successfully",
+        description: "Task completed successfully - data refreshed automatically",
       });
     } catch (error) {
       toast({
