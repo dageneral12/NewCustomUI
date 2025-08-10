@@ -876,25 +876,68 @@ export async function registerRoutes(app: Express): Promise<Server> {
                     const originalType = variableTypes?.[key];
                     let processedValue = value;
                     
-                    // Convert back to proper type if needed
-                    if (originalType) {
+                    // Convert back to proper type for Camunda submission
+                    if (originalType && value !== null && value !== undefined && value !== '') {
                       try {
                         switch (originalType) {
                           case 'Boolean':
-                            processedValue = Boolean(value);
+                            if (typeof value === 'string') {
+                              processedValue = value.toLowerCase() === 'true';
+                            } else {
+                              processedValue = Boolean(value);
+                            }
                             break;
                           case 'Integer':
                           case 'Long':
-                            processedValue = typeof value === 'string' ? parseInt(value, 10) : Number(value);
+                            processedValue = typeof value === 'string' ? 
+                              parseInt(value, 10) : 
+                              Number(value);
+                            // Validate it's a valid number
+                            if (isNaN(processedValue)) {
+                              throw new Error(`Invalid number for ${key}`);
+                            }
                             break;
                           case 'Double':
-                            processedValue = typeof value === 'string' ? parseFloat(value) : Number(value);
+                          case 'Float':
+                            processedValue = typeof value === 'string' ? 
+                              parseFloat(value) : 
+                              Number(value);
+                            // Validate it's a valid number
+                            if (isNaN(processedValue)) {
+                              throw new Error(`Invalid decimal for ${key}`);
+                            }
                             break;
                           case 'String':
                             processedValue = String(value);
                             break;
                           case 'Json':
-                            processedValue = typeof value === 'string' ? value : JSON.stringify(value);
+                          case 'Object':
+                            if (typeof value === 'string') {
+                              try {
+                                // Validate JSON if it's a string
+                                JSON.parse(value);
+                                processedValue = value;
+                              } catch {
+                                // If not valid JSON, treat as string
+                                processedValue = value;
+                              }
+                            } else {
+                              processedValue = JSON.stringify(value);
+                            }
+                            break;
+                          case 'Date':
+                            // Ensure proper date format for Camunda
+                            if (value) {
+                              const date = new Date(value);
+                              processedValue = date.toISOString().split('T')[0];
+                            }
+                            break;
+                          case 'DateTime':
+                            // Ensure proper datetime format for Camunda  
+                            if (value) {
+                              const date = new Date(value);
+                              processedValue = date.toISOString();
+                            }
                             break;
                           default:
                             processedValue = value;
@@ -905,7 +948,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
                       }
                     }
                     
-                    camundaVariables[key] = processedValue;
+                    // Only add non-empty values to avoid Camunda validation issues
+                    if (processedValue !== null && processedValue !== undefined && processedValue !== '') {
+                      camundaVariables[key] = processedValue;
+                    }
                   });
                 }
 
@@ -1078,7 +1124,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get task variables using Tasklist API
+  // Get task variables using Tasklist API - FIXED VERSION
   app.get("/api/tasks/:taskId/variables", async (req, res) => {
     try {
       const { taskId } = req.params;
@@ -1089,6 +1135,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       try {
+        // First, get the task details to understand the form context
+        const taskResponse = await fetchFromCamundaTasklist(`/v1/tasks/${taskId}`, {
+          method: 'GET'
+        });
+
+        // Get form schema to determine which variables are actually needed
+        let requiredVariables: string[] = [];
+        if (taskResponse.formKey) {
+          try {
+            const formResponse = await fetchFromCamundaTasklist(`/v1/forms/${taskResponse.formKey}?processDefinitionKey=${taskResponse.processDefinitionKey}`, {
+              method: 'GET'
+            });
+            
+            // Parse form schema to extract required variable names
+            if (formResponse?.schema) {
+              let formSchema;
+              if (typeof formResponse.schema === 'string') {
+                formSchema = JSON.parse(formResponse.schema);
+              } else {
+                formSchema = formResponse.schema;
+              }
+              
+              // Extract variable names from form components
+              if (formSchema.components) {
+                requiredVariables = formSchema.components
+                  .filter((component: any) => component.key && component.type !== 'text')
+                  .map((component: any) => component.key);
+              }
+            }
+          } catch (formError) {
+            console.warn(`Could not fetch form schema for task ${taskId}:`, formError);
+          }
+        }
+
         // Fetch variables from Camunda Tasklist API for this specific task
         const variablesResponse = await fetchFromCamundaTasklist(`/v1/tasks/${taskId}/variables/search`, {
           method: 'POST',
@@ -1102,48 +1182,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (variablesResponse && Array.isArray(variablesResponse)) {
           for (const variable of variablesResponse) {
             if (variable.name) {
-              // Parse the value based on the type to ensure proper data types
-              let parsedValue = variable.value;
-              if (variable.type) {
+              // Only include variables that are either:
+              // 1. Required by the form, or
+              // 2. All variables if no form schema was found
+              if (requiredVariables.length === 0 || requiredVariables.includes(variable.name)) {
+                
+                // Preserve original data types based on Camunda's type system
+                let parsedValue = variable.value;
+                const variableType = variable.type || 'String';
+                
                 try {
-                  switch (variable.type) {
+                  switch (variableType) {
                     case 'Boolean':
-                      parsedValue = typeof variable.value === 'string' ? 
-                        variable.value.toLowerCase() === 'true' : 
-                        Boolean(variable.value);
+                      if (typeof variable.value === 'string') {
+                        parsedValue = variable.value.toLowerCase() === 'true';
+                      } else {
+                        parsedValue = Boolean(variable.value);
+                      }
                       break;
                     case 'Integer':
                     case 'Long':
-                      parsedValue = parseInt(variable.value, 10);
+                      parsedValue = typeof variable.value === 'string' ? 
+                        parseInt(variable.value, 10) : 
+                        Number(variable.value);
                       break;
                     case 'Double':
-                      parsedValue = parseFloat(variable.value);
+                    case 'Float':
+                      parsedValue = typeof variable.value === 'string' ? 
+                        parseFloat(variable.value) : 
+                        Number(variable.value);
                       break;
                     case 'String':
                       parsedValue = String(variable.value);
                       break;
                     case 'Json':
-                      parsedValue = typeof variable.value === 'string' ? 
-                        JSON.parse(variable.value) : 
-                        variable.value;
+                    case 'Object':
+                      if (typeof variable.value === 'string') {
+                        try {
+                          parsedValue = JSON.parse(variable.value);
+                        } catch {
+                          parsedValue = variable.value;
+                        }
+                      } else {
+                        parsedValue = variable.value;
+                      }
+                      break;
+                    case 'Date':
+                      parsedValue = variable.value ? new Date(variable.value).toISOString().split('T')[0] : '';
+                      break;
+                    case 'DateTime':
+                      parsedValue = variable.value ? new Date(variable.value).toISOString().slice(0, 16) : '';
                       break;
                     default:
                       // Keep original value for unknown types
                       parsedValue = variable.value;
                   }
                 } catch (parseError) {
-                  console.warn(`Failed to parse variable ${variable.name} of type ${variable.type}:`, parseError);
+                  console.warn(`Failed to parse variable ${variable.name} of type ${variableType}:`, parseError);
                   parsedValue = variable.value; // Keep original if parsing fails
                 }
+                
+                variables[variable.name] = parsedValue;
+                variableTypes[variable.name] = variableType;
               }
-              
-              variables[variable.name] = parsedValue;
-              variableTypes[variable.name] = variable.type || 'String';
             }
           }
         }
         
-        res.json({ variables, variableTypes });
+        res.json({ 
+          variables, 
+          variableTypes,
+          requiredVariables: requiredVariables.length > 0 ? requiredVariables : Object.keys(variables)
+        });
+        
       } catch (error) {
         console.error('Failed to fetch task variables:', error);
         res.status(500).json({ 
@@ -1186,7 +1297,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
           
           console.log(`Form schema for task ${taskId} (formKey: ${taskResponse.formKey}):`, JSON.stringify(formResponse, null, 2));
-          res.json(formResponse);
+          
+          // Parse and normalize the form schema
+          let normalizedSchema = formResponse;
+          
+          // Handle nested JSON schema from Camunda
+          if (formResponse?.schema && typeof formResponse.schema === 'string') {
+            try {
+              const parsedSchema = JSON.parse(formResponse.schema);
+              normalizedSchema = {
+                ...formResponse,
+                schema: parsedSchema,
+                components: parsedSchema.components || []
+              };
+            } catch (parseError) {
+              console.error('Failed to parse form schema JSON:', parseError);
+            }
+          }
+          
+          // Ensure components exist for frontend processing
+          if (!normalizedSchema.components && normalizedSchema.schema?.components) {
+            normalizedSchema.components = normalizedSchema.schema.components;
+          }
+          
+          res.json(normalizedSchema);
         } else {
           // No form attached to task, generate a default form
           console.log(`No form attached to task ${taskId}, generating default form`);

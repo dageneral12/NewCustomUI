@@ -35,13 +35,13 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Fetch task variables using Tasklist API
+  // Fetch task variables using improved Tasklist API
   const { data: variablesData, isLoading: variablesLoading } = useQuery({
     queryKey: ['/api/tasks', task?.id, 'variables'],
     enabled: !!task && isOpen,
   });
 
-  // Fetch task form schema using Tasklist API
+  // Fetch task form schema using improved Tasklist API
   const { data: formSchemaData, isLoading: formLoading } = useQuery({
     queryKey: ['/api/tasks', task?.id, 'form'],
     enabled: !!task && isOpen,
@@ -50,10 +50,12 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
   interface ProcessVariablesResponse {
     variables: Record<string, any>;
     variableTypes: Record<string, string>;
+    requiredVariables: string[];
   }
 
   const processVariables = (variablesData as ProcessVariablesResponse)?.variables || {};
   const variableTypes = (variablesData as ProcessVariablesResponse)?.variableTypes || {};
+  const requiredVariables = (variablesData as ProcessVariablesResponse)?.requiredVariables || [];
   const formSchema = formSchemaData || null;
 
   // Initialize form data with process variables when they load
@@ -108,23 +110,27 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
     
     // If we have a Camunda form schema, use it
     if (formSchema) {
-      // Handle real Camunda form schema (which has schema as JSON string) and our generated default forms
+      // Handle both parsed schema objects and direct components
       let components: any[] = [];
       
-      if ((formSchema as any)?.schema && typeof (formSchema as any).schema === 'string') {
-        // Parse the nested JSON schema from Camunda
+      if ((formSchema as any).schema?.components) {
+        components = (formSchema as any).schema.components;
+      } else if ((formSchema as any).components) {
+        components = (formSchema as any).components;
+      } else {
+        // Try to parse if it's still a string
         try {
-          const parsedSchema = JSON.parse((formSchema as any).schema);
-          components = parsedSchema.components || [];
-          console.log('Parsed Camunda form schema:', parsedSchema);
+          if (typeof (formSchema as any).schema === 'string') {
+            const parsedSchema = JSON.parse((formSchema as any).schema);
+            components = parsedSchema.components || [];
+          }
         } catch (e) {
           console.error('Failed to parse form schema:', e);
           components = [];
         }
-      } else {
-        // Use direct components for our generated forms
-        components = (formSchema as any)?.components || (formSchema as any)?.formFields || [];
       }
+      
+      console.log('Processing form components:', components);
       
       components.forEach((component: any) => {
         // Skip non-input components like text headers
@@ -207,20 +213,41 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
       
       // If we got fields from the schema, return them
       if (fields.length > 0) {
+        console.log('Using form schema fields:', fields);
         return fields;
       }
     }
     
     // Fallback: Generate fields based on existing process variables
-    Object.keys(processVariables).forEach(varName => {
+    // But only show variables that are actually required by the form
+    const variablesToShow = requiredVariables.length > 0 ? 
+      requiredVariables : 
+      Object.keys(processVariables);
+    
+    variablesToShow.forEach(varName => {
       const value = processVariables[varName];
+      const varType = variableTypes[varName] || 'String';
       let fieldType = 'text';
       
-      // Determine field type based on variable value
-      if (typeof value === 'number') {
-        fieldType = 'number';
-      } else if (typeof value === 'boolean') {
-        fieldType = 'select';
+      // Determine field type based on variable type from Camunda
+      switch (varType) {
+        case 'Boolean':
+          fieldType = 'select';
+          break;
+        case 'Integer':
+        case 'Long':
+        case 'Double':
+        case 'Float':
+          fieldType = 'number';
+          break;
+        case 'Date':
+          fieldType = 'date';
+          break;
+        case 'DateTime':
+          fieldType = 'datetime-local';
+          break;
+        default:
+          fieldType = 'text';
       }
       
       fields.push({
@@ -228,7 +255,7 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
         label: varName.charAt(0).toUpperCase() + varName.slice(1).replace(/([A-Z])/g, ' $1'),
         type: fieldType,
         required: false,
-        options: fieldType === 'select' && typeof value === 'boolean' ? ['true', 'false'] : undefined
+        options: fieldType === 'select' && varType === 'Boolean' ? ['true', 'false'] : undefined
       });
     });
     
@@ -245,6 +272,7 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
     // Add comments field
     fields.push({ key: 'comments', label: 'Comments', type: 'textarea', required: false });
     
+    console.log('Final form fields:', fields);
     return fields;
   };
 
@@ -303,7 +331,7 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
             </div>
 
             {task.description && (
-              <div className="p-3 bg-muted/50 rounded-md border">
+              <div className="p-3 bg-muted/50 rounded-lg border">
                 <p className="text-sm text-muted-foreground">{task.description}</p>
               </div>
             )}
@@ -311,110 +339,95 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
 
           <Separator />
 
-          {/* Task Form */}
-          {variablesLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin mr-2" />
-              <span className="text-sm text-muted-foreground">Loading process variables...</span>
+          {/* Form Section */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold">Task Form</h3>
+              {(variablesLoading || formLoading) && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Loading form data...
+                </div>
+              )}
             </div>
-          ) : (
+
             <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid gap-4">
               {formFields.map((field) => (
                 <div key={field.key} className="space-y-2">
-                  <Label htmlFor={field.key} className="text-sm font-medium">
+                  <Label htmlFor={field.key} className="flex items-center gap-1">
                     {field.label}
-                    {field.required && <span className="text-red-500 ml-1">*</span>}
+                    {field.required && <span className="text-red-500">*</span>}
                   </Label>
                   
-                  {field.type === 'text' && (
-                    <Input
-                      id={field.key}
-                      type="text"
-                      value={formData[field.key] || ''}
-                      onChange={(e) => handleInputChange(field.key, e.target.value)}
-                      required={field.required}
-                      placeholder={`Enter ${field.label.toLowerCase()}`}
-                    />
-                  )}
-                  
-                  {field.type === 'number' && (
-                    <Input
-                      id={field.key}
-                      type="number"
-                      value={formData[field.key] || ''}
-                      onChange={(e) => handleInputChange(field.key, parseFloat(e.target.value) || '')}
-                      required={field.required}
-                      placeholder={`Enter ${field.label.toLowerCase()}`}
-                    />
-                  )}
-                  
-                  {field.type === 'textarea' && (
+                  {field.type === 'select' ? (
+                    <Select 
+                      value={formData[field.key]?.toString() || ''} 
+                      onValueChange={(value) => handleInputChange(field.key, value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={`Select ${field.label}`} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {field.options?.map((option: string) => (
+                          <SelectItem key={option} value={option}>
+                            {option}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : field.type === 'textarea' ? (
                     <Textarea
                       id={field.key}
                       value={formData[field.key] || ''}
                       onChange={(e) => handleInputChange(field.key, e.target.value)}
-                      required={field.required}
                       placeholder={`Enter ${field.label.toLowerCase()}`}
                       rows={3}
                     />
-                  )}
-                  
-                  {(field.type === 'date' || field.type === 'datetime-local') && (
+                  ) : field.type === 'checkbox' ? (
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="checkbox"
+                        id={field.key}
+                        checked={formData[field.key] || false}
+                        onChange={(e) => handleInputChange(field.key, e.target.checked)}
+                        className="h-4 w-4"
+                      />
+                      <Label htmlFor={field.key}>{field.label}</Label>
+                    </div>
+                  ) : (
                     <Input
                       id={field.key}
                       type={field.type}
                       value={formData[field.key] || ''}
                       onChange={(e) => handleInputChange(field.key, e.target.value)}
+                      placeholder={`Enter ${field.label.toLowerCase()}`}
                       required={field.required}
                     />
                   )}
-                  
-                  {field.type === 'select' && field.options && (
-                    <Select
-                      value={formData[field.key] || ''}
-                      onValueChange={(value) => handleInputChange(field.key, value)}
-                      required={field.required}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder={`Select ${field.label.toLowerCase()}`} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {field.options.map((option: string) => (
-                          <SelectItem key={option} value={option}>
-                            {option.charAt(0).toUpperCase() + option.slice(1)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
                 </div>
               ))}
-            </div>
 
-            <Separator />
-
-            <div className="flex justify-end gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClose}
-                disabled={isSubmitting}
-              >
-                <X className="h-4 w-4 mr-2" />
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="bg-primary hover:bg-primary/90"
-              >
-                <Save className="h-4 w-4 mr-2" />
-                {isSubmitting ? 'Completing...' : 'Complete Task'}
-              </Button>
-            </div>
-          </form>
-          )}
+              <div className="flex justify-end gap-2 pt-4">
+                <Button type="button" variant="outline" onClick={onClose}>
+                  <X className="h-4 w-4 mr-2" />
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Completing...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="h-4 w-4 mr-2" />
+                      Complete Task
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
