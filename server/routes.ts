@@ -432,7 +432,7 @@ async function syncProcessInstancesFromCamunda(): Promise<void> {
           processVariables = {};
           for (const variable of variablesResponse.items) {
             if (variable.name) {
-              processVariables[variable.name] = variable.value;
+              (processVariables as Record<string, any>)[variable.name] = variable.value;
             }
           }
         }
@@ -839,28 +839,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/tasks/:taskId/complete", async (req, res) => {
     try {
       const { taskId } = req.params;
-      const validatedData = taskCompletionSchema.parse(req.body);
+      const { variables, variableTypes } = req.body;
 
-      // First, try to complete the task in Camunda using Zeebe REST API
+      // First, try to complete the task in Camunda using correct v2 REST API
       const restToken = await getRestApiAccessToken();
       if (restToken) {
         try {
-          // Convert variables from {value, type} format to simple key-value pairs for Zeebe API
-          const simpleVariables: Record<string, any> = {};
-          if (validatedData.variables) {
-            Object.entries(validatedData.variables).forEach(([key, varObj]) => {
-              simpleVariables[key] = varObj.value;
+          // Prepare variables with proper type preservation for Camunda v2 API
+          const camundaVariables: Record<string, any> = {};
+          
+          if (variables && typeof variables === 'object') {
+            Object.entries(variables).forEach(([key, value]) => {
+              // Preserve original data types based on the variableTypes information
+              const originalType = variableTypes?.[key];
+              let processedValue = value;
+              
+              // Convert back to proper type if needed
+              if (originalType) {
+                try {
+                  switch (originalType) {
+                    case 'Boolean':
+                      processedValue = Boolean(value);
+                      break;
+                    case 'Integer':
+                    case 'Long':
+                      processedValue = typeof value === 'string' ? parseInt(value, 10) : Number(value);
+                      break;
+                    case 'Double':
+                      processedValue = typeof value === 'string' ? parseFloat(value) : Number(value);
+                      break;
+                    case 'String':
+                      processedValue = String(value);
+                      break;
+                    case 'Json':
+                      processedValue = typeof value === 'string' ? value : JSON.stringify(value);
+                      break;
+                    default:
+                      processedValue = value;
+                  }
+                } catch (typeError) {
+                  console.warn(`Failed to convert variable ${key} to type ${originalType}:`, typeError);
+                  processedValue = value; // Keep original if conversion fails
+                }
+              }
+              
+              camundaVariables[key] = processedValue;
             });
           }
 
-          await fetchFromCamundaRestAPI(`/v1/user-tasks/${taskId}/completion`, {
+          // Use the correct v2 API endpoint as per Camunda documentation
+          await fetchFromCamundaRestAPI(`/v2/user-tasks/${taskId}/completion`, {
             method: 'POST',
             body: JSON.stringify({
-              variables: simpleVariables,
+              variables: camundaVariables,
               action: "complete"
             })
           });
-          console.log(`Successfully completed task ${taskId} in Camunda via Zeebe REST API`);
+          console.log(`Successfully completed task ${taskId} in Camunda via REST API v2`);
         } catch (camundaError) {
           console.error('Failed to complete task in Camunda:', camundaError);
           // Continue with local update even if Camunda fails
@@ -870,11 +905,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Update task status locally
       const updatedTask = await storage.updateTask(taskId, { 
         state: 'COMPLETED',
-        variables: validatedData.variables || null 
+        variables: variables || null 
       });
 
       // Check if customerName variable exists and update process instance if needed
-      if (validatedData.variables && validatedData.variables.customerName) {
+      if (variables && variables.customerName) {
         const processInstanceId = updatedTask.processInstanceId;
         const processInstance = await storage.getProcessInstance(processInstanceId);
         
@@ -884,7 +919,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           await storage.updateProcessInstance(processInstanceId, {
             variables: {
               ...existingVariables,
-              customerName: validatedData.variables.customerName
+              customerName: variables.customerName
             }
           });
         }
@@ -893,17 +928,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true, task: updatedTask });
     } catch (error) {
       console.error('Error completing task:', error);
-      if (error instanceof z.ZodError) {
-        res.status(400).json({ 
-          message: 'Invalid request data', 
-          errors: error.errors 
-        });
-      } else {
-        res.status(500).json({ 
-          message: 'Failed to complete task',
-          error: error instanceof Error ? error.message : 'Unknown error'
-        });
-      }
+      res.status(500).json({ 
+        message: 'Failed to complete task',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
     }
   });
 
@@ -1020,23 +1048,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       try {
-        // Fetch variables from Camunda Tasklist API
+        // Fetch variables from Camunda Tasklist API for this specific task
         const variablesResponse = await fetchFromCamundaTasklist(`/v1/tasks/${taskId}/variables/search`, {
           method: 'POST',
           body: JSON.stringify({})
         });
         
-        // Convert variables array to object
+        // Convert variables array to object with preserved types
         const variables: Record<string, any> = {};
+        const variableTypes: Record<string, string> = {};
+        
         if (variablesResponse && Array.isArray(variablesResponse)) {
           for (const variable of variablesResponse) {
             if (variable.name) {
-              variables[variable.name] = variable.value;
+              // Parse the value based on the type to ensure proper data types
+              let parsedValue = variable.value;
+              if (variable.type) {
+                try {
+                  switch (variable.type) {
+                    case 'Boolean':
+                      parsedValue = typeof variable.value === 'string' ? 
+                        variable.value.toLowerCase() === 'true' : 
+                        Boolean(variable.value);
+                      break;
+                    case 'Integer':
+                    case 'Long':
+                      parsedValue = parseInt(variable.value, 10);
+                      break;
+                    case 'Double':
+                      parsedValue = parseFloat(variable.value);
+                      break;
+                    case 'String':
+                      parsedValue = String(variable.value);
+                      break;
+                    case 'Json':
+                      parsedValue = typeof variable.value === 'string' ? 
+                        JSON.parse(variable.value) : 
+                        variable.value;
+                      break;
+                    default:
+                      // Keep original value for unknown types
+                      parsedValue = variable.value;
+                  }
+                } catch (parseError) {
+                  console.warn(`Failed to parse variable ${variable.name} of type ${variable.type}:`, parseError);
+                  parsedValue = variable.value; // Keep original if parsing fails
+                }
+              }
+              
+              variables[variable.name] = parsedValue;
+              variableTypes[variable.name] = variable.type || 'String';
             }
           }
         }
         
-        res.json({ variables });
+        res.json({ variables, variableTypes });
       } catch (error) {
         console.error('Failed to fetch task variables:', error);
         res.status(500).json({ 

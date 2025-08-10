@@ -28,7 +28,7 @@ interface TaskFormModalProps {
   task: Task | null;
   isOpen: boolean;
   onClose: () => void;
-  onComplete: (taskId: string, formData: Record<string, any>) => void;
+  onComplete: (taskId: string, data: { variables: Record<string, any>, variableTypes: Record<string, string> }) => void;
 }
 
 export default function TaskFormModal({ task, isOpen, onClose, onComplete }: TaskFormModalProps) {
@@ -49,9 +49,11 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
 
   interface ProcessVariablesResponse {
     variables: Record<string, any>;
+    variableTypes: Record<string, string>;
   }
 
   const processVariables = (variablesData as ProcessVariablesResponse)?.variables || {};
+  const variableTypes = (variablesData as ProcessVariablesResponse)?.variableTypes || {};
   const formSchema = formSchemaData || null;
 
   // Initialize form data with process variables when they load
@@ -75,7 +77,8 @@ export default function TaskFormModal({ task, isOpen, onClose, onComplete }: Tas
     setIsSubmitting(true);
     
     try {
-      await onComplete(task.id, formData);
+      // Pass both formData and variableTypes to preserve data types
+      await onComplete(task.id, { variables: formData, variableTypes });
       setFormData({});
       onClose();
     } catch (error) {
