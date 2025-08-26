@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Camunda Process Portal - M&G Style</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'mg-green': {
+                            50: '#E8F5E8',
+                            100: '#C8E6C9',
+                            200: '#A5D6A7',
+                            300: '#81C784',
+                            400: '#66BB6A',
+                            500: '#4CAF50',
+                            600: '#43A047',
+                            700: '#388E3C',
+                            800: '#2E7D32',
+                            900: '#1B5E20'
+                        }
+                    },
+                    fontFamily: {
+                        'inter': ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50 font-inter">
+    <!-- @COMPONENT: Header -->
+    <header class="bg-white border-b border-gray-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <h1 class="text-2xl font-bold text-mg-green-900">M&G Process Portal</h1>
+                    </div>
+                    <nav class="hidden md:ml-10 md:flex md:space-x-8">
+                        <a href="#" class="text-mg-green-900 font-medium border-b-2 border-mg-green-600 pb-2">Cases</a>
+                        <a href="#" class="text-gray-700 hover:text-mg-green-700 font-medium">Reports</a>
+                        <a href="#" class="text-gray-700 hover:text-mg-green-700 font-medium">Analytics</a>
+                    </nav>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <!-- @STATE: notificationCount:number = 3 -->
+                    <button class="relative p-2 text-gray-600 hover:text-mg-green-700" data-mock="true">
+                        <i class="fas fa-bell text-lg"></i>
+                        <span class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">3</span>
+                    </button>
+                    <div class="flex items-center space-x-2">
+                        <img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=32&h=32" alt="User Avatar" class="h-8 w-8 rounded-full" data-mock="true">
+                        <span class="text-sm font-medium text-gray-700" data-bind="user.name" data-mock="true">John Smith</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+    <!-- @END_COMPONENT: Header -->
+
+    <!-- @COMPONENT: MainContent -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Search and Filters -->
+        <div class="mb-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6">
+                <h2 class="text-3xl font-bold text-gray-900 mb-4 sm:mb-0">Active Process Cases</h2>
+                <div class="flex items-center space-x-4">
+                    <!-- @STATE: isLoading:boolean = false -->
+                    <button class="bg-mg-green-600 hover:bg-mg-green-700 text-white px-4 py-2 rounded-lg font-medium transition-colors duration-200" data-event="click:refreshProcesses">
+                        <i class="fas fa-sync-alt mr-2"></i>Refresh
+                    </button>
+                    <div class="relative">
+                        <input type="text" placeholder="Search cases..." class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-mg-green-500 focus:border-transparent" data-bind="searchQuery">
+                        <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Filters -->
+            <div class="flex flex-wrap gap-4 mb-6">
+                <select class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-mg-green-500" data-bind="statusFilter">
+                    <option value="">All Status</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="CANCELED">Canceled</option>
+                </select>
+                <select class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-mg-green-500" data-bind="processTypeFilter">
+                    <option value="">All Process Types</option>
+                    <option value="loan-approval">Loan Approval</option>
+                    <option value="customer-onboarding">Customer Onboarding</option>
+                    <option value="investment-review">Investment Review</option>
+                </select>
+            </div>
+
+            <!-- Stats Summary -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <div class="w-8 h-8 bg-mg-green-100 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-play text-mg-green-600"></i>
+                            </div>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">Active Cases</p>
+                            <p class="text-2xl font-bold text-gray-900" data-bind="stats.activeCases" data-mock="true">24</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <div class="w-8 h-8 bg-yellow-100 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-clock text-yellow-600"></i>
+                            </div>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">Pending Tasks</p>
+                            <p class="text-2xl font-bold text-gray-900" data-bind="stats.pendingTasks" data-mock="true">47</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-user text-blue-600"></i>
+                            </div>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">My Tasks</p>
+                            <p class="text-2xl font-bold text-gray-900" data-bind="stats.myTasks" data-mock="true">12</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <div class="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-exclamation-triangle text-red-600"></i>
+                            </div>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">Overdue</p>
+                            <p class="text-2xl font-bold text-gray-900" data-bind="stats.overdueTasks" data-mock="true">3</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Process Instance Cases -->
+        <!-- @MAP: processInstances.map(instance => ( -->
+        <div class="space-y-6">
+            <!-- Case Card 1 -->
+            <!-- @FUNCTIONALITY: This card represents a process instance from Camunda Operate API -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="p-6">
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="flex-1">
+                            <div class="flex items-center mb-2">
+                                <h3 class="text-lg font-semibold text-gray-900 mr-3" data-bind="instance.bpmnProcessId" data-mock="true">Loan Approval Process</h3>
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-mg-green-100 text-mg-green-800" data-bind="instance.state" data-mock="true">
+                                    Active
+                                </span>
+                            </div>
+                            <div class="flex items-center text-sm text-gray-600 space-x-4">
+                                <span data-bind="instance.key" data-mock="true">Case ID: #2251799813699213</span>
+                                <span data-bind="instance.startDate" data-mock="true">Started: 2024-01-15 10:30 AM</span>
+                                <span data-bind="instance.processVersion" data-mock="true">Version: 2</span>
+                            </div>
+                        </div>
+                        <button class="text-gray-400 hover:text-gray-600" data-event="click:toggleCaseDetails" data-implementation="Toggle expanded state for case details">
+                            <i class="fas fa-chevron-down transform transition-transform duration-200"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- Process Progress -->
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between text-sm text-gray-600 mb-2">
+                            <span>Progress</span>
+                            <span data-mock="true">60% Complete</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div class="bg-mg-green-600 h-2 rounded-full transition-all duration-300" style="width: 60%" data-mock="true"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tasks Section -->
+                    <!-- @STATE: isExpanded:boolean = false -->
+                    <div class="border-t border-gray-200 pt-4">
+                        <h4 class="text-md font-medium text-gray-900 mb-3 flex items-center">
+                            <i class="fas fa-tasks mr-2 text-mg-green-600"></i>
+                            Open Tasks (3)
+                        </h4>
+                        
+                        <!-- @MAP: tasks.filter(task => task.processInstanceId === instance.key).map(task => ( -->
+                        <div class="space-y-3">
+                            <!-- Task 1 -->
+                            <div class="bg-gray-50 rounded-lg p-4 border-l-4 border-mg-green-500">
+                                <div class="flex items-start justify-between">
+                                    <div class="flex-1">
+                                        <h5 class="font-medium text-gray-900 mb-1" data-bind="task.name" data-mock="true">Review Credit Application</h5>
+                                        <div class="flex items-center text-sm text-gray-600 space-x-4 mb-2">
+                                            <span data-bind="task.assignee" data-mock="true">Assigned to: Sarah Johnson</span>
+                                            <span data-bind="task.created" data-mock="true">Created: 2024-01-15 11:00 AM</span>
+                                            <span class="text-orange-600" data-bind="task.due" data-mock="true">Due: 2024-01-17 5:00 PM</span>
+                                        </div>
+                                        <!-- Form Section -->
+                                        <div class="mt-3" data-bind="task.formKey" data-mock="true">
+                                            <button class="bg-mg-green-600 hover:bg-mg-green-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200" data-event="click:openTaskForm" data-implementation="Open form modal for task completion">
+                                                <i class="fas fa-edit mr-2"></i>Open Form
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="ml-4">
+                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                                            In Progress
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Task 2 -->
+                            <div class="bg-gray-50 rounded-lg p-4 border-l-4 border-blue-500">
+                                <div class="flex items-start justify-between">
+                                    <div class="flex-1">
+                                        <h5 class="font-medium text-gray-900 mb-1" data-bind="task.name" data-mock="true">Verify Customer Documents</h5>
+                                        <div class="flex items-center text-sm text-gray-600 space-x-4 mb-2">
+                                            <span data-bind="task.assignee" data-mock="true">Assigned to: Michael Chen</span>
+                                            <span data-bind="task.created" data-mock="true">Created: 2024-01-15 2:00 PM</span>
+                                            <span data-bind="task.due" data-mock="true">Due: 2024-01-16 3:00 PM</span>
+                                        </div>
+                                        <div class="mt-3">
+                                            <button class="bg-mg-green-600 hover:bg-mg-green-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 mr-2" data-event="click:openTaskForm">
+                                                <i class="fas fa-edit mr-2"></i>Open Form
+                                            </button>
+                                            <button class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200" data-event="click:viewTaskDetails">
+                                                <i class="fas fa-eye mr-2"></i>View Details
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="ml-4">
+                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                            Waiting
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Task 3 -->
+                            <div class="bg-gray-50 rounded-lg p-4 border-l-4 border-yellow-500">
+                                <div class="flex items-start justify-between">
+                                    <div class="flex-1">
+                                        <h5 class="font-medium text-gray-900 mb-1" data-bind="task.name" data-mock="true">Manager Approval Required</h5>
+                                        <div class="flex items-center text-sm text-gray-600 space-x-4 mb-2">
+                                            <span data-bind="task.assignee" data-mock="true">Assigned to: David Thompson</span>
+                                            <span data-bind="task.created" data-mock="true">Created: 2024-01-16 9:00 AM</span>
+                                            <span class="text-red-600 font-medium" data-bind="task.due" data-mock="true">Due: 2024-01-16 6:00 PM (Overdue)</span>
+                                        </div>
+                                        <div class="mt-3">
+                                            <button class="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200" data-event="click:openTaskForm">
+                                                <i class="fas fa-exclamation-triangle mr-2"></i>Urgent - Complete Now
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="ml-4">
+                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                            Overdue
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- @END_MAP )) -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Case Card 2 -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="p-6">
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="flex-1">
+                            <div class="flex items-center mb-2">
+                                <h3 class="text-lg font-semibold text-gray-900 mr-3" data-bind="instance.bpmnProcessId" data-mock="true">Customer Onboarding</h3>
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-mg-green-100 text-mg-green-800" data-mock="true">
+                                    Active
+                                </span>
+                            </div>
+                            <div class="flex items-center text-sm text-gray-600 space-x-4">
+                                <span data-mock="true">Case ID: #2251799813699214</span>
+                                <span data-mock="true">Started: 2024-01-16 2:15 PM</span>
+                                <span data-mock="true">Version: 1</span>
+                            </div>
+                        </div>
+                        <button class="text-gray-400 hover:text-gray-600" data-event="click:toggleCaseDetails">
+                            <i class="fas fa-chevron-down transform transition-transform duration-200"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between text-sm text-gray-600 mb-2">
+                            <span>Progress</span>
+                            <span data-mock="true">25% Complete</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div class="bg-mg-green-600 h-2 rounded-full transition-all duration-300" style="width: 25%" data-mock="true"></div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-gray-200 pt-4">
+                        <h4 class="text-md font-medium text-gray-900 mb-3 flex items-center">
+                            <i class="fas fa-tasks mr-2 text-mg-green-600"></i>
+                            Open Tasks (2)
+                        </h4>
+                        
+                        <div class="space-y-3">
+                            <div class="bg-gray-50 rounded-lg p-4 border-l-4 border-mg-green-500">
+                                <div class="flex items-start justify-between">
+                                    <div class="flex-1">
+                                        <h5 class="font-medium text-gray-900 mb-1" data-mock="true">Collect Customer Information</h5>
+                                        <div class="flex items-center text-sm text-gray-600 space-x-4 mb-2">
+                                            <span data-mock="true">Assigned to: Emma Wilson</span>
+                                            <span data-mock="true">Created: 2024-01-16 2:30 PM</span>
+                                            <span data-mock="true">Due: 2024-01-18 5:00 PM</span>
+                                        </div>
+                                        <div class="mt-3">
+                                            <button class="bg-mg-green-600 hover:bg-mg-green-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200" data-event="click:openTaskForm">
+                                                <i class="fas fa-edit mr-2"></i>Open Form
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="ml-4">
+                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                            Ready
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-50 rounded-lg p-4 border-l-4 border-gray-400">
+                                <div class="flex items-start justify-between">
+                                    <div class="flex-1">
+                                        <h5 class="font-medium text-gray-900 mb-1" data-mock="true">Risk Assessment</h5>
+                                        <div class="flex items-center text-sm text-gray-600 space-x-4 mb-2">
+                                            <span data-mock="true">Waiting for previous task</span>
+                                            <span data-mock="true">Est. start: 2024-01-18</span>
+                                        </div>
+                                    </div>
+                                    <div class="ml-4">
+                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                            Blocked
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Case Card 3 -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="p-6">
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="flex-1">
+                            <div class="flex items-center mb-2">
+                                <h3 class="text-lg font-semibold text-gray-900 mr-3" data-bind="instance.bpmnProcessId" data-mock="true">Investment Review Process</h3>
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-mg-green-100 text-mg-green-800" data-mock="true">
+                                    Active
+                                </span>
+                            </div>
+                            <div class="flex items-center text-sm text-gray-600 space-x-4">
+                                <span data-mock="true">Case ID: #2251799813699215</span>
+                                <span data-mock="true">Started: 2024-01-14 9:45 AM</span>
+                                <span data-mock="true">Version: 3</span>
+                            </div>
+                        </div>
+                        <button class="text-gray-400 hover:text-gray-600" data-event="click:toggleCaseDetails">
+                            <i class="fas fa-chevron-down transform transition-transform duration-200"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between text-sm text-gray-600 mb-2">
+                            <span>Progress</span>
+                            <span data-mock="true">80% Complete</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div class="bg-mg-green-600 h-2 rounded-full transition-all duration-300" style="width: 80%" data-mock="true"></div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-gray-200 pt-4">
+                        <h4 class="text-md font-medium text-gray-900 mb-3 flex items-center">
+                            <i class="fas fa-tasks mr-2 text-mg-green-600"></i>
+                            Open Tasks (1)
+                        </h4>
+                        
+                        <div class="space-y-3">
+                            <div class="bg-gray-50 rounded-lg p-4 border-l-4 border-mg-green-500">
+                                <div class="flex items-start justify-between">
+                                    <div class="flex-1">
+                                        <h5 class="font-medium text-gray-900 mb-1" data-mock="true">Final Investment Approval</h5>
+                                        <div class="flex items-center text-sm text-gray-600 space-x-4 mb-2">
+                                            <span data-mock="true">Assigned to: Robert Davis</span>
+                                            <span data-mock="true">Created: 2024-01-16 11:00 AM</span>
+                                            <span data-mock="true">Due: 2024-01-17 2:00 PM</span>
+                                        </div>
+                                        <div class="mt-3">
+                                            <button class="bg-mg-green-600 hover:bg-mg-green-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 mr-2" data-event="click:openTaskForm">
+                                                <i class="fas fa-check mr-2"></i>Approve
+                                            </button>
+                                            <button class="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200" data-event="click:rejectProcess">
+                                                <i class="fas fa-times mr-2"></i>Reject
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="ml-4">
+                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                            Pending
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- @END_MAP )) -->
+
+        <!-- Load More / Pagination -->
+        <div class="mt-8 flex justify-center">
+            <button class="bg-white border border-gray-300 text-gray-700 hover:text-gray-900 hover:bg-gray-50 px-6 py-3 rounded-lg font-medium transition-colors duration-200" data-event="click:loadMoreCases" data-implementation="Load more process instances using searchAfter pagination">
+                <i class="fas fa-plus mr-2"></i>Load More Cases
+            </button>
+        </div>
+    </main>
+    <!-- @END_COMPONENT: MainContent -->
+
+    <!-- @COMPONENT: TaskFormModal -->
+    <!-- @STATE: isModalOpen:boolean = false -->
+    <div class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50" id="taskFormModal" data-implementation="Modal for task form completion">
+        <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div class="p-6 border-b border-gray-200">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-semibold text-gray-900" data-bind="selectedTask.name" data-mock="true">Review Credit Application</h3>
+                    <button class="text-gray-400 hover:text-gray-600" data-event="click:closeModal">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="p-6">
+                <!-- @FUNCTIONALITY: Form fields should be dynamically generated based on Camunda form schema -->
+                <form class="space-y-6" data-event="submit:completeTask" data-implementation="Submit task completion with form variables to Camunda API">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Loan Amount</label>
+                        <input type="number" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-mg-green-500 focus:border-transparent" data-bind="formData.loanAmount" data-mock="true" value="250000">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Credit Score</label>
+                        <input type="number" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-mg-green-500 focus:border-transparent" data-bind="formData.creditScore" data-mock="true" value="750">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Approval Decision</label>
+                        <select class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-mg-green-500 focus:border-transparent" data-bind="formData.decision">
+                            <option value="">Select Decision</option>
+                            <option value="approved">Approved</option>
+                            <option value="rejected">Rejected</option>
+                            <option value="needs_review">Needs Further Review</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Comments</label>
+                        <textarea rows="4" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-mg-green-500 focus:border-transparent" data-bind="formData.comments" placeholder="Add your comments here..."></textarea>
+                    </div>
+                    <div class="flex justify-end space-x-4 pt-4">
+                        <button type="button" class="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors duration-200" data-event="click:closeModal">
+                            Cancel
+                        </button>
+                        <button type="submit" class="px-6 py-2 bg-mg-green-600 hover:bg-mg-green-700 text-white rounded-lg font-medium transition-colors duration-200">
+                            <i class="fas fa-check mr-2"></i>Complete Task
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: TaskFormModal -->
+
+    <script>
+        // TODO: Implement Camunda Operate API integration
+        // TODO: Implement authentication with Camunda
+        // TODO: Implement real-time updates via WebSocket or polling
+        // TODO: Implement form schema parsing and dynamic form generation
+        
+        (function() {
+            // Mock data representing Camunda Operate API responses
+            const mockProcessInstances = [
+                {
+                    key: 2251799813699213,
+                    processVersion: 2,
+                    bpmnProcessId: "loan-approval-process",
+                    startDate: "2024-01-15T10:30:00.000Z",
+                    state: "ACTIVE",
+                    processDefinitionKey: 2251799813695996
+                },
+                {
+                    key: 2251799813699214,
+                    processVersion: 1,
+                    bpmnProcessId: "customer-onboarding",
+                    startDate: "2024-01-16T14:15:00.000Z",
+                    state: "ACTIVE",
+                    processDefinitionKey: 2251799813695997
+                }
+            ];
+
+            const mockTasks = [
+                {
+                    id: "95af1b22-3a7a-11e5-85b6-dafa20524153",
+                    name: "Review Credit Application",
+                    assignee: "sarah.johnson",
+                    created: "2024-01-15T11:00:00.000Z",
+                    due: "2024-01-17T17:00:00.000Z",
+                    processInstanceId: "2251799813699213",
+                    formKey: "embedded:app:forms/credit-review.html"
+                }
+            ];
+
+            // Simple UI interactions
+            document.addEventListener('click', function(e) {
+                if (e.target.closest('[data-event*="toggleCaseDetails"]')) {
+                    const chevron = e.target.closest('button').querySelector('i');
+                    chevron.classList.toggle('rotate-180');
+                }
+
+                if (e.target.closest('[data-event*="openTaskForm"]')) {
+                    document.getElementById('taskFormModal').classList.remove('hidden');
+                    document.getElementById('taskFormModal').classList.add('flex');
+                }
+
+                if (e.target.closest('[data-event*="closeModal"]')) {
+                    document.getElementById('taskFormModal').classList.add('hidden');
+                    document.getElementById('taskFormModal').classList.remove('flex');
+                }
+            });
+
+            // Mock API functions that would integrate with Camunda Operate API
+            async function fetchProcessInstances() {
+                // TODO: Replace with actual Camunda Operate API call
+                // const response = await fetch('/v1/process-instances/search', {
+                //     method: 'POST',
+                //     headers: {
+                //         'Content-Type': 'application/json',
+                //         'Authorization': 'Bearer ' + token
+                //     },
+                //     body: JSON.stringify({
+                //         filter: { state: 'ACTIVE' },
+                //         size: 50,
+                //         sort: [{ field: 'startDate', order: 'DESC' }]
+                //     })
+                // });
+                // return response.json();
+                return { items: mockProcessInstances };
+            }
+
+            async function fetchTasksForProcessInstance(processInstanceKey) {
+                // TODO: Replace with actual Camunda Task API call
+                // const response = await fetch(`/v1/tasks/search`, {
+                //     method: 'POST',
+                //     headers: {
+                //         'Content-Type': 'application/json',
+                //         'Authorization': 'Bearer ' + token
+                //     },
+                //     body: JSON.stringify({
+                //         filter: { processInstanceKey: processInstanceKey, state: 'CREATED' }
+                //     })
+                // });
+                // return response.json();
+                return { items: mockTasks.filter(t => t.processInstanceId === processInstanceKey.toString()) };
+            }
+
+            async function completeTask(taskId, variables) {
+                // TODO: Replace with actual Camunda Task completion API call
+                // const response = await fetch(`/v1/tasks/${taskId}/complete`, {
+                //     method: 'POST',
+                //     headers: {
+                //         'Content-Type': 'application/json',
+                //         'Authorization': 'Bearer ' + token
+                //     },
+                //     body: JSON.stringify({
+                //         variables: variables,
+                //         withVariablesInReturn: true
+                //     })
+                // });
+                // return response.json();
+                console.log('Task completed:', taskId, variables);
+                return { success: true };
+            }
+
+            // Initialize the application
+            async function initializeApp() {
+                try {
+                    const processInstancesData = await fetchProcessInstances();
+                    console.log('Loaded process instances:', processInstancesData.items);
+                    
+                    // TODO: Update UI with real data instead of mock data
+                    // TODO: Implement error handling for API failures
+                    // TODO: Implement loading states
+                } catch (error) {
+                    console.error('Failed to initialize app:', error);
+                    // TODO: Show user-friendly error message
+                }
+            }
+
+            // Start the application
+            initializeApp();
+        })();
+    </script>
+</body>
+</html>

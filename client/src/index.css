@@ -13,7 +13,7 @@
   --card-foreground: hsl(20, 14.3%, 4.1%);
   --border: hsl(20, 5.9%, 90%);
   --input: hsl(20, 5.9%, 90%);
-  --primary: hsl(142, 76%, 36%);
+  --primary: hsl(220, 67%, 60%);
   --primary-foreground: hsl(355, 7%, 97%);
   --secondary: hsl(60, 4.8%, 95.9%);
   --secondary-foreground: hsl(24, 9.8%, 10%);
@@ -21,20 +21,20 @@
   --accent-foreground: hsl(24, 9.8%, 10%);
   --destructive: hsl(0, 84.2%, 60.2%);
   --destructive-foreground: hsl(60, 9.1%, 97.8%);
-  --ring: hsl(142, 76%, 36%);
+  --ring: hsl(239, 76%, 59%);
   --radius: 0.5rem;
   
   /* M&G Green Color Palette */
-  --mg-green-50: hsl(140, 40%, 95%);
-  --mg-green-100: hsl(141, 52%, 85%);
-  --mg-green-200: hsl(141, 53%, 75%);
-  --mg-green-300: hsl(141, 54%, 65%);
-  --mg-green-400: hsl(141, 55%, 55%);
-  --mg-green-500: hsl(142, 76%, 36%);
-  --mg-green-600: hsl(142, 72%, 29%);
-  --mg-green-700: hsl(142, 69%, 23%);
-  --mg-green-800: hsl(142, 67%, 17%);
-  --mg-green-900: hsl(142, 64%, 12%);
+  --mg-green-50: hsl(217, 91%, 95%);
+  --mg-green-100: hsl(217, 91%, 85%);
+  --mg-green-200: hsl(217, 91%, 75%);
+  --mg-green-300: hsl(217, 91%, 65%);
+  --mg-green-400: hsl(217, 91%, 55%);
+  --mg-green-500: hsl(217, 91%, 45%);
+  --mg-green-600: hsl(217, 91%, 40%);
+  --mg-green-700: hsl(217, 91%, 35%);
+  --mg-green-800: hsl(217, 91%, 25%);
+  --mg-green-900: hsl(217, 91%, 15%);
 }
 
 .dark {
@@ -48,7 +48,7 @@
   --card-foreground: hsl(0, 0%, 98%);
   --border: hsl(240, 3.7%, 15.9%);
   --input: hsl(240, 3.7%, 15.9%);
-  --primary: hsl(142, 76%, 36%);
+  --primary: hsl(220, 63%, 57%);
   --primary-foreground: hsl(355, 7%, 97%);
   --secondary: hsl(240, 3.7%, 15.9%);
   --secondary-foreground: hsl(0, 0%, 98%);

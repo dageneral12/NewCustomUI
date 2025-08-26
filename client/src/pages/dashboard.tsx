@@ -218,11 +218,11 @@ export default function Dashboard() {
             <div className="flex justify-between items-center h-16">
               <div className="flex items-center">
                 <img 
-                  src="https://www.mandg.com/~/media/Images/M/MandG-Plc/logo/mandg-plc-logo.png?h=375&iar=0&w=375" 
-                  alt="M&G Logo" 
+                  src="https://1000logos.net/wp-content/uploads/2016/10/Barclays-Logo.jpg?h=375&iar=0&w=375" 
+                  alt="Barclays Logo" 
                   className="h-10 w-auto mr-4"
                 />
-                <h1 className="text-2xl font-bold text-mg-green-900">M&G Process Portal</h1>
+                <h1 className="text-2xl font-bold text-mg-green-900">Barclays Process Portal</h1>
               </div>
             </div>
           </div>
@@ -262,11 +262,11 @@ export default function Dashboard() {
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center">
               <img 
-                src="https://www.mandg.com/~/media/Images/M/MandG-Plc/logo/mandg-plc-logo.png?h=375&iar=0&w=375" 
-                alt="M&G Logo" 
+                src="https://1000logos.net/wp-content/uploads/2016/10/Barclays-Logo.jpg?h=375&iar=0&w=375" 
+                alt="Barclays Logo" 
                 className="h-10 w-auto mr-4"
               />
-              <h1 className="text-2xl font-bold text-mg-green-900">M&G Process Portal</h1>
+              <h1 className="text-2xl font-bold text-mg-green-900">Barclays Process Portal</h1>
               <nav className="hidden md:ml-10 md:flex md:space-x-8">
                 <span className="text-mg-green-900 font-medium border-b-2 border-mg-green-600 pb-2">
                   Cases
@@ -406,8 +406,8 @@ export default function Dashboard() {
               <CardContent className="pt-6">
                 <div className="flex items-center">
                   <div className="flex-shrink-0">
-                    <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-                      <User className="h-4 w-4 text-blue-600" />
+                    <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                      <User className="h-4 w-4 text-green-600" />
                     </div>
                   </div>
                   <div className="ml-4">
